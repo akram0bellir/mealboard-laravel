@@ -48,7 +48,7 @@ class StatsItems
         'leadBand' => ['How early they booked', true, false],
     ];
 
-    private const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    private const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     private const LEAD_BANDS = ['Same day', '1 day', '2–3 days', '4–7 days', '8+ days'];
     private const MEAL_LABEL = ['breakfast' => 'Breakfast', 'lunch' => 'Lunch', 'dinner' => 'Dinner'];
     private const ROLE_LABEL = ['employee' => 'Employee', 'responsible' => 'Responsible', 'intern' => 'Intern', 'manager' => 'Manager', 'admin' => 'Admin', 'super_admin' => 'Super admin', 'door' => 'Door'];
@@ -130,7 +130,7 @@ class StatsItems
 
     private static function weekdayIndex(string $date): int
     {
-        return Days::fromKey($date)->dayOfWeekIso - 1;
+        return Days::fromKey($date)->dayOfWeek;
     }
 
     private static function leadBand(int $d): int
@@ -149,7 +149,7 @@ class StatsItems
             'meal' => $i['meal'],
             'dish' => $i['dish'],
             'weekday' => (string) self::weekdayIndex($i['date']),
-            'week' => Days::key(Days::mondayOf(Days::fromKey($i['date']))),
+            'week' => Days::key(Days::sundayOf(Days::fromKey($i['date']))),
             'month' => substr($i['date'], 0, 7),
             'leadBand' => (string) self::leadBand($i['lead']),
         };

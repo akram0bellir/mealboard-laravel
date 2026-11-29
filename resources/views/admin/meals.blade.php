@@ -7,7 +7,7 @@
         $diff = (int) Days::fromKey($today)->diffInDays(Days::fromKey($d), false);
         return $diff < 0 ? 'past' : ($diff === 0 ? 'today' : ($diff < \App\Http\Controllers\Admin\MealController::WINDOW_DAYS ? 'open' : 'draft'));
     };
-    $q = fn (array $extra = []) => '/meals?' . str_replace('%3A', ':', http_build_query(array_filter(['week' => $week, 'arm' => $armed->id ?? null] + $extra)));
+    $q = fn (array $extra = []) => '/meals?' . str_replace('%3A', ':', http_build_query(array_filter(array_replace(['week' => $week, 'arm' => $armed->id ?? null], $extra))));
     $kindOf = fn (string $m) => $m === 'breakfast' ? 'Breakfast' : 'Lunch/dinner';
     $total = \App\Http\Controllers\Admin\MealController::WINDOW_DAYS * 3;
 @endphp
@@ -38,10 +38,11 @@
     </div>
   </x-admin.section>
 
+  <div class="flex flex-col gap-6" data-meals-week-content data-navigation-error="{{ t('Could not load that week. Please try again.') }}">
   <x-admin.section tone="none">
     <div class="flex flex-col gap-8 xl:flex-row xl:items-center xl:justify-between">
       <div class="flex flex-wrap items-center gap-3">
-        <x-admin.btn :href="$q(['week' => Days::add($week, -7)])" variant="dark" size="icon" aria-label="{{ t('Previous week') }}"><x-lucide-chevron-left /></x-admin.btn>
+        <x-admin.btn :href="$q(['week' => Days::add($week, -7)])" variant="dark" size="icon" aria-label="{{ t('Previous week') }}" data-meal-week-link="previous"><x-lucide-chevron-left /></x-admin.btn>
         <div class="min-w-44 px-2">
           <p class="text-[13px] text-mute">
             @if ($weekOffset === 0){{ t('This week') }}
@@ -50,15 +51,15 @@
           </p>
           <h2 class="text-2xl font-medium tracking-[-0.01em]">{{ $weekRange($week) }}</h2>
         </div>
-        <x-admin.btn :href="$q(['week' => Days::add($week, 7)])" variant="dark" size="icon" aria-label="{{ t('Next week') }}"><x-lucide-chevron-right /></x-admin.btn>
-        <x-admin.btn :href="$q(['week' => Days::add($week, 28)])" variant="soft">{{ t('+4 weeks') }}</x-admin.btn>
+        <x-admin.btn :href="$q(['week' => Days::add($week, 7)])" variant="dark" size="icon" aria-label="{{ t('Next week') }}" data-meal-week-link="next"><x-lucide-chevron-right /></x-admin.btn>
+        <x-admin.btn :href="$q(['week' => Days::add($week, 28)])" variant="soft" data-meal-week-link="jump">{{ t('+4 weeks') }}</x-admin.btn>
         @if ($weekOffset !== 0)
-          <x-admin.btn :href="$q(['week' => $currentWeek])" variant="ghost">{{ t('Today') }}</x-admin.btn>
+          <x-admin.btn :href="$q(['week' => $currentWeek])" variant="ghost" data-meal-week-link="today">{{ t('Today') }}</x-admin.btn>
         @endif
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <form method="GET" action="/meals" data-autosubmit class="flex items-center gap-3">
+        <form method="GET" action="/meals" data-autosubmit data-meal-week-picker class="flex items-center gap-3">
           @if ($armed)<input type="hidden" name="arm" value="{{ $armed->id }}">@endif
           <label class="sr-only" for="week-picker">{{ t('Jump to week') }}</label>
           <x-admin.input tone="page" id="week-picker" type="date" name="week" value="{{ $week }}" class="!h-11 !w-auto" />
@@ -80,7 +81,7 @@
       </div>
     @endif
 
-    <p role="status" aria-live="polite" class="mt-8 min-h-5 text-[13px] text-ink">{{ $status ? t($status) : '' }}</p>
+    <p role="status" aria-live="polite" data-meal-week-status class="mt-8 min-h-5 text-[13px] text-ink">{{ $status ? t($status) : '' }}</p>
 
     <div class="mt-8 overflow-x-auto pb-0">
       <div class="grid min-w-[1200px] grid-cols-7 gap-8">
@@ -275,6 +276,7 @@
       </x-admin.card>
     </div>
   </x-admin.section>
+  </div>
 
   {{-- ------------------------------------------------------------- slot editor --}}
   @if ($dialog)
@@ -320,8 +322,13 @@
           @else
             <span></span>
           @endif
-          <div class="flex gap-3">
+          <div class="flex flex-wrap justify-end gap-3">
             <x-admin.btn :href="$q()" variant="soft">{{ t('Cancel') }}</x-admin.btn>
+            @if ($d['meal'] === 'breakfast')
+              <x-admin.btn type="submit" variant="soft" formaction="/meals/copy-breakfast-week">{{ t('Copy breakfast to all editable days this week') }}</x-admin.btn>
+            @else
+              <x-admin.btn type="submit" variant="soft" formaction="/meals/copy-paired">{{ $d['meal'] === 'lunch' ? t('Use this for dinner') : t('Use this for lunch') }}</x-admin.btn>
+            @endif
             <x-admin.btn type="submit" variant="dark">{{ t('Save') }}</x-admin.btn>
           </div>
         </div>

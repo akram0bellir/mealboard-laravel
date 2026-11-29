@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\Menu;
 use App\Services\Settings;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -29,6 +30,59 @@ class PagesAndSettingsTest extends TestCase
         $html = $this->actingAs($p)->get('/week')->assertOk()->getContent();
         $this->assertStringContainsString('name="sel[2026-11-06][dinner]" value="cancel"', $html, 'the booked dinner can be cancelled');
         $this->assertStringContainsString('name="sel[2026-11-06][lunch]" value="book"', $html);
+    }
+
+    public function test_meal_week_navigation_uses_sunday_week_boundaries(): void
+    {
+        $html = $this->actingAs($this->admin())->get('/meals?week=2026-11-29')->assertOk()->getContent();
+
+        $this->assertStringContainsString('href="/meals?week=2026-11-22"', $html, 'previous week');
+        $this->assertStringContainsString('href="/meals?week=2026-12-06"', $html, 'next week');
+        $this->assertStringContainsString('href="/meals?week=2026-12-27"', $html, 'four weeks ahead');
+        $this->assertStringContainsString('data-meals-week-content', $html);
+        $this->assertStringContainsString('data-meal-week-link="next"', $html);
+        $this->assertStringContainsString('data-meal-week-picker', $html);
+    }
+
+    public function test_lunch_or_dinner_can_be_copied_to_its_pair_for_the_same_day(): void
+    {
+        $this->actingAs($this->admin())->post('/meals/copy-paired', [
+            'date' => '2026-11-06', 'meal' => 'lunch', 'name' => 'Roast chicken', 'description' => 'With rice',
+        ])->assertRedirect('/meals?week=2026-11-01');
+
+        $this->assertSame(Menu::dish('2026-11-06', 'lunch'), Menu::dish('2026-11-06', 'dinner'));
+        $this->assertSame(['name' => 'Roast chicken', 'description' => 'With rice'], Menu::dish('2026-11-06', 'dinner'));
+
+        $this->actingAs($this->admin())->post('/meals/copy-paired', [
+            'date' => '2026-11-07', 'meal' => 'dinner', 'name' => 'Vegetable soup', 'description' => '',
+        ])->assertRedirect('/meals?week=2026-11-01');
+        $this->assertSame(Menu::dish('2026-11-07', 'dinner'), Menu::dish('2026-11-07', 'lunch'));
+    }
+
+    public function test_breakfast_can_be_copied_to_all_editable_days_of_its_week(): void
+    {
+        Menu::set('2026-11-02', 'breakfast', 'Past breakfast', '');
+        Menu::set('2026-11-06', 'breakfast', 'Existing breakfast', '');
+
+        $this->actingAs($this->admin())->post('/meals/copy-breakfast-week', [
+            'date' => '2026-11-05', 'meal' => 'breakfast', 'name' => 'Omelette', 'description' => 'Cheese',
+        ])->assertRedirect('/meals?week=2026-11-01');
+
+        $this->assertSame('Past breakfast', Menu::dish('2026-11-02', 'breakfast')['name']);
+        foreach (['2026-11-05', '2026-11-06', '2026-11-07'] as $day) {
+            $this->assertSame(['name' => 'Omelette', 'description' => 'Cheese'], Menu::dish($day, 'breakfast'), $day);
+        }
+    }
+
+    public function test_copy_actions_are_available_in_the_meal_editor(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->get('/meals?week=2026-11-29&slot=2026-12-01:breakfast')
+            ->assertOk()->assertSee('Copy breakfast to all editable days this week')
+            ->assertSee('formaction="/meals/copy-breakfast-week"', false);
+        $this->actingAs($admin)->get('/meals?week=2026-11-29&slot=2026-12-01:lunch')
+            ->assertOk()->assertSee('Use this for dinner')
+            ->assertSee('formaction="/meals/copy-paired"', false);
     }
 
     /* ---- invoices and statistics: the figures must match the data ---- */

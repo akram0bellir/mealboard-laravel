@@ -18,7 +18,7 @@ class BookingRules
     /** Meals not served while Ramadan mode is on. */
     public const RAMADAN_CLOSED = ['lunch'];
 
-    /** Next week opens on this weekday (Monday = 0): Tuesday. */
+    /** Next week opens on Monday (Sunday = 0). */
     public const WEEK_OPENS_ON = 1;
 
     private static ?self $current = null;
@@ -93,15 +93,15 @@ class BookingRules
         return mb_strtoupper(mb_substr($text, 0, 1)) . mb_substr($text, 1);
     }
 
-    /** Current week and earlier are open; next week opens on Tuesday. */
+    /** Current week and earlier are open; next week opens on Monday. */
     public function weekIsOpen(CarbonImmutable $day, CarbonImmutable $now): bool
     {
-        $monday = Days::mondayOf($day);
-        $current = Days::mondayOf($now);
-        if ($monday <= $current) {
+        $sunday = Days::sundayOf($day);
+        $current = Days::sundayOf($now);
+        if ($sunday <= $current) {
             return true;
         }
-        return $monday->equalTo($current->addDays(7)) && Days::mondayIndex($now) >= self::WEEK_OPENS_ON;
+        return $sunday->equalTo($current->addDays(7)) && Days::sundayIndex($now) >= self::WEEK_OPENS_ON;
     }
 
     /** When booking and cancelling close for a day. */
@@ -155,15 +155,15 @@ class BookingRules
     }
 
     /**
-     * The 14 days the employee sees: this week and next week (Monday-Sunday each). The window moves on
-     * Tuesday, when next week opens: on Monday it still shows last week and this week.
+     * The 14 days the employee sees: this week and next week (Sunday-Saturday each). The window moves on
+     * Monday, when next week opens: on Sunday it still shows last week and this week.
      *
      * @return CarbonImmutable[]
      */
     public function upcomingDays(CarbonImmutable $now): array
     {
-        $monday = Days::mondayOf($now);
-        $start = Days::mondayIndex($now) >= self::WEEK_OPENS_ON ? $monday : $monday->subDays(7);
+        $sunday = Days::sundayOf($now);
+        $start = Days::sundayIndex($now) >= self::WEEK_OPENS_ON ? $sunday : $sunday->subDays(7);
         return array_map(fn (int $i) => $start->addDays($i), range(0, 13));
     }
 }

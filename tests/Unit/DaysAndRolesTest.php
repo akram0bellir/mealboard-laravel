@@ -13,7 +13,7 @@ class DaysAndRolesTest extends TestCase
         $this->assertSame('2026-11-05', Days::today());
         $this->assertSame('2026-11-06', Days::add('2026-11-05', 1));
         $this->assertSame('2026-10-31', Days::add('2026-11-05', -5));
-        $this->assertSame('2026-11-02', Days::key(Days::mondayOf(Days::fromKey('2026-11-08')))); // a Sunday belongs to the week of Monday 2
+        $this->assertSame('2026-11-08', Days::key(Days::sundayOf(Days::fromKey('2026-11-08'))));
         $this->assertSame('2026-11-05', Days::keyOf('2026-11-05 12:00:00.000'));
         $this->assertSame('', Days::keyOf(null));
         $this->assertSame('2026-11-05 12:00:00.000', Days::toDb('2026-11-05'));

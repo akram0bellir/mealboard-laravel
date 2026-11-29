@@ -27,8 +27,8 @@ class DashboardController extends Controller
     public function show(Request $request): View
     {
         $today = Days::today();
-        $monday = Days::mondayOf(Days::now());
-        $keys = array_map(fn (int $i) => Days::key($monday->addDays($i)), range(0, 6));
+        $sunday = Days::sundayOf(Days::now());
+        $keys = array_map(fn (int $i) => Days::key($sunday->addDays($i)), range(0, 6));
 
         $people = DB::table('user')->selectRaw('COUNT(*) total, COALESCE(SUM(Status = 1), 0) active')->first();
 

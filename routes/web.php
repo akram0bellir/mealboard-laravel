@@ -71,6 +71,8 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::get('/meals', [MealController::class, 'index']);
     Route::post('/meals/slot', [MealController::class, 'saveSlot']);
     Route::post('/meals/slot/remove', [MealController::class, 'removeSlot']);
+    Route::post('/meals/copy-paired', [MealController::class, 'copyPairedMeal']);
+    Route::post('/meals/copy-breakfast-week', [MealController::class, 'copyBreakfastWeek']);
     Route::post('/meals/place', [MealController::class, 'place']);
     Route::post('/meals/copy', [MealController::class, 'copy']);
     Route::post('/meals/templates', [MealController::class, 'storeTemplate']);

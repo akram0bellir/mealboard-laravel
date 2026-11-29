@@ -1,5 +1,51 @@
 // Tiny enhancements. Every page works without this file.
 
+let mealWeekLoading = false;
+const loadMealWeek = async (url, focusLink = '') => {
+  const region = document.querySelector('[data-meals-week-content]');
+  if (!region || mealWeekLoading) return;
+
+  mealWeekLoading = true;
+  region.setAttribute('aria-busy', 'true');
+  try {
+    const response = await fetch(url, { headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' } });
+    if (!response.ok) throw new Error(`Week request failed: ${response.status}`);
+    const documentHtml = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const nextRegion = documentHtml.querySelector('[data-meals-week-content]');
+    if (!nextRegion) throw new Error('Week response did not contain the meal calendar.');
+    region.replaceWith(nextRegion);
+    if (focusLink) nextRegion.querySelector(`[data-meal-week-link="${focusLink}"]`)?.focus();
+  } catch (error) {
+    console.error('Could not load the selected meal week.', error);
+    const status = region.querySelector('[data-meal-week-status]');
+    if (status) status.textContent = region.dataset.navigationError;
+  } finally {
+    mealWeekLoading = false;
+    if (region.isConnected) region.removeAttribute('aria-busy');
+  }
+};
+
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[data-meal-week-link]');
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  loadMealWeek(link.href, link.dataset.mealWeekLink);
+});
+
+document.addEventListener('submit', (event) => {
+  const form = event.target.closest('form[data-meal-week-picker]');
+  if (!form) return;
+  const week = form.elements.namedItem('week');
+  if (!week || !week.value) return;
+
+  event.preventDefault();
+  const url = new URL(form.action, window.location.href);
+  url.searchParams.set('week', week.value);
+  const arm = form.elements.namedItem('arm');
+  if (arm?.value) url.searchParams.set('arm', arm.value);
+  loadMealWeek(url);
+});
+
 // Week page: show the "N to book · M to cancel" bar only while something is ticked.
 // The meals and buttons are not inside the form element: they join it with form="week-form".
 document.querySelectorAll('[data-week-form]').forEach((form) => {
@@ -392,8 +438,9 @@ document.addEventListener('click', (e) => {
 });
 
 // Admin filter forms: apply as soon as a choice changes (the Apply button stays for no-JS).
-document.querySelectorAll('form[data-autosubmit]').forEach((form) => {
-  form.addEventListener('change', () => form.requestSubmit());
+document.addEventListener('change', (event) => {
+  const form = event.target.form;
+  if (form?.matches('form[data-autosubmit]')) form.requestSubmit();
 });
 
 // Admin notify page: live preview, the user search and the recipient count.

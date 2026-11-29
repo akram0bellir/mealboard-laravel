@@ -35,15 +35,26 @@ class Days
         return self::fromKey($key)->addDays($days)->format('Y-m-d');
     }
 
-    /** Monday = 0 ... Sunday = 6. */
+    /** Sunday = 0 ... Saturday = 6. */
+    public static function sundayIndex(CarbonImmutable $date): int
+    {
+        return $date->dayOfWeek;
+    }
+
+    public static function sundayOf(CarbonImmutable $date): CarbonImmutable
+    {
+        return $date->startOfDay()->subDays(self::sundayIndex($date));
+    }
+
+    /** Backward-compatible aliases; weeks in this application start on Sunday. */
     public static function mondayIndex(CarbonImmutable $date): int
     {
-        return $date->dayOfWeekIso - 1;
+        return self::sundayIndex($date);
     }
 
     public static function mondayOf(CarbonImmutable $date): CarbonImmutable
     {
-        return $date->startOfDay()->subDays(self::mondayIndex($date));
+        return self::sundayOf($date);
     }
 
     /** The day part of a stored datetime ("2026-11-05 12:00:00.000" -> "2026-11-05"). */

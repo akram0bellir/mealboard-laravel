@@ -78,8 +78,8 @@ class StatsTest extends TestCase
 
     public function test_weekday_and_month_names(): void
     {
-        $this->assertSame('Monday', S::dimName('weekday', '0'));
-        $this->assertSame('0', S::dimOf('weekday', $this->item(['date' => '2026-11-02'])));
+        $this->assertSame('Sunday', S::dimName('weekday', '0'));
+        $this->assertSame('1', S::dimOf('weekday', $this->item(['date' => '2026-11-02'])));
         $this->assertSame('2026-11', S::dimOf('month', $this->item()));
         $this->assertSame('3', S::dimOf('leadBand', $this->item(['lead' => 5])));
     }

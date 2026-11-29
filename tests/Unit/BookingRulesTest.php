@@ -41,14 +41,14 @@ class BookingRulesTest extends TestCase
         $this->assertSame('locked', $this->dayState('2026-11-06'));
     }
 
-    public function test_next_week_opens_on_tuesday(): void
+    public function test_next_week_opens_on_monday(): void
     {
+        $this->at('2026-11-01 10:00'); // Sunday
+        $this->assertSame('locked', $this->dayState('2026-11-08'), 'next week is closed on Sunday');
+        $this->assertSame('open', $this->dayState('2026-11-05'), 'but this week is open');
         $this->at('2026-11-02 10:00'); // Monday
-        $this->assertSame('locked', $this->dayState('2026-11-09'), 'next week is closed on Monday');
-        $this->assertSame('open', $this->dayState('2026-11-06'), 'but this week is open');
-        $this->at('2026-11-03 10:00'); // Tuesday
-        $this->assertSame('open', $this->dayState('2026-11-09'));
-        $this->assertSame('locked', $this->dayState('2026-11-16'), 'two weeks ahead stays closed');
+        $this->assertSame('open', $this->dayState('2026-11-08'));
+        $this->assertSame('locked', $this->dayState('2026-11-15'), 'two weeks ahead stays closed');
     }
 
     public function test_garbage_rule_values_keep_their_defaults(): void
@@ -73,13 +73,13 @@ class BookingRulesTest extends TestCase
         $this->assertSame('Iftar', $r->mealLabel('dinner'));
     }
 
-    public function test_the_two_week_window_moves_on_tuesday(): void
+    public function test_the_two_week_window_moves_on_monday(): void
     {
         $r = BookingRules::current();
-        $thursday = $r->upcomingDays(Days::now());
-        $this->assertCount(14, $thursday);
-        $this->assertSame('2026-11-02', $thursday[0]->format('Y-m-d'));
+        $sunday = $r->upcomingDays(Days::now());
+        $this->assertCount(14, $sunday);
+        $this->assertSame('2026-11-01', $sunday[0]->format('Y-m-d'));
         $monday = $r->upcomingDays(CarbonImmutable::parse('2026-11-02 10:00', config('app.timezone')));
-        $this->assertSame('2026-10-26', $monday[0]->format('Y-m-d'), 'on Monday last week is still shown');
+        $this->assertSame('2026-11-01', $monday[0]->format('Y-m-d'));
     }
 }

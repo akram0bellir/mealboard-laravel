@@ -148,7 +148,7 @@ class StatisticsController extends Controller
             return ['title' => Days::fromKey($anchor)->translatedFormat('l j F'), 'buckets' => [['label' => Days::fromKey($anchor)->translatedFormat('j M'), 'days' => $keep([$anchor])]]];
         }
         if ($period === 'week') {
-            $start = Days::key(Days::mondayOf(Days::fromKey($anchor)));
+            $start = Days::key(Days::sundayOf(Days::fromKey($anchor)));
             $b = [];
             for ($i = 0; $i < 7; $i++) {
                 $k = Days::add($start, $i);
@@ -300,7 +300,7 @@ class StatisticsController extends Controller
         }
 
         // ---- Attendance: 8 weeks, teams x meals, weekdays x meals
-        $lastWeek = Days::key(Days::mondayOf(Days::fromKey($f['anchor'])));
+        $lastWeek = Days::key(Days::sundayOf(Days::fromKey($f['anchor'])));
         $weekly = [];
         for ($w = 0; $w < 8; $w++) {
             $start = Days::add($lastWeek, ($w - 7) * 7);
@@ -321,10 +321,10 @@ class StatisticsController extends Controller
                 $teamGrid['cells'][$m][$d] = $cell(array_values(array_filter($items, fn ($i) => $i['meal'] === $m && $i['dept'] === $d)));
             }
         }
-        $dayGrid = ['rows' => $mealRows, 'cols' => array_map(fn ($n, $name) => ['key' => (string) $n, 'name' => t($name)], range(0, 6), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']), 'cells' => []];
+        $dayGrid = ['rows' => $mealRows, 'cols' => array_map(fn ($n, $name) => ['key' => (string) $n, 'name' => t($name)], range(0, 6), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']), 'cells' => []];
         foreach ($meals as $m) {
             for ($n = 0; $n < 7; $n++) {
-                $dayGrid['cells'][$m][(string) $n] = $cell(array_values(array_filter($items, fn ($i) => $i['meal'] === $m && Days::fromKey($i['date'])->dayOfWeekIso - 1 === $n)));
+                $dayGrid['cells'][$m][(string) $n] = $cell(array_values(array_filter($items, fn ($i) => $i['meal'] === $m && Days::fromKey($i['date'])->dayOfWeek === $n)));
             }
         }
 
@@ -499,9 +499,9 @@ class StatisticsController extends Controller
             ? array_values(array_filter(array_map(fn ($i) => Days::add($f['anchor'], -83 + $i), range(0, 83)), fn ($d) => $this->inRange($d)))
             : $allDays;
         $weekdays = [];
-        $monday = Days::key(Days::mondayOf(Days::now()));
+        $weekStart = Days::key(Days::sundayOf(Days::now()));
         for ($i = 0; $i < 7; $i++) {
-            $sample = Days::add($monday, $i);
+            $sample = Days::add($weekStart, $i);
             $dow = Days::fromKey($sample)->dayOfWeekIso;
             $days = array_values(array_filter($patternDays, fn ($d) => Days::fromKey($d)->dayOfWeekIso === $dow));
             $s = $this->sum($days, 'all', $lookup);

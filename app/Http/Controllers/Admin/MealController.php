@@ -36,7 +36,7 @@ class MealController extends Controller
     public function index(Request $request): View
     {
         $today = Days::today();
-        $currentWeek = Days::key(Days::mondayOf(Days::now()));
+        $currentWeek = Days::key(Days::sundayOf(Days::now()));
         $week = $this->weekOf((string) $request->query('week', $currentWeek));
         $days = array_map(fn (int $i) => Days::add($week, $i), range(0, 6));
 
@@ -127,6 +127,46 @@ class MealController extends Controller
         return redirect('/meals?week=' . $this->weekOf($date))->with('meals_status', 'Meal removed.');
     }
 
+    public function copyPairedMeal(Request $request): RedirectResponse
+    {
+        [$date, $meal] = $this->slotOf($request);
+        abort_unless(in_array($meal, ['lunch', 'dinner'], true), 422);
+
+        $name = trim((string) $request->input('name'));
+        abort_if($name === '', 422, 'A meal name is required.');
+        $description = trim((string) $request->input('description'));
+        $otherMeal = $meal === 'lunch' ? 'dinner' : 'lunch';
+
+        DB::transaction(function () use ($date, $meal, $otherMeal, $name, $description): void {
+            $this->setDish($date, $meal, $name, $description);
+            $this->setDish($date, $otherMeal, $name, $description);
+        });
+
+        return redirect('/meals?week=' . $this->weekOf($date))->with('meals_status', 'Lunch and dinner now match.');
+    }
+
+    public function copyBreakfastWeek(Request $request): RedirectResponse
+    {
+        [$date, $meal] = $this->slotOf($request);
+        abort_unless($meal === 'breakfast', 422);
+
+        $name = trim((string) $request->input('name'));
+        abort_if($name === '', 422, 'A breakfast name is required.');
+        $description = trim((string) $request->input('description'));
+        $week = $this->weekOf($date);
+
+        DB::transaction(function () use ($week, $name, $description): void {
+            for ($i = 0; $i < 7; $i++) {
+                $target = Days::add($week, $i);
+                if ($target >= Days::today()) {
+                    $this->setDish($target, 'breakfast', $name, $description);
+                }
+            }
+        });
+
+        return redirect("/meals?week={$week}")->with('meals_status', 'Breakfast copied to all editable days this week.');
+    }
+
     /** A template is armed: clicking a slot puts it there. */
     public function place(Request $request): RedirectResponse
     {
@@ -209,11 +249,11 @@ class MealController extends Controller
 
     /* ------------------------------------------------------------------ */
 
-    /** The Monday of the week that holds a day key (today's week when the key is not a date). */
+    /** The Sunday of the week that holds a day key (today's week when the key is not a date). */
     private function weekOf(string $key): string
     {
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $key) ? Days::fromKey($key) : Days::now();
-        return Days::key(Days::mondayOf($date));
+        return Days::key(Days::sundayOf($date));
     }
 
     /** @return array{0: string, 1: string} date and meal of the posted slot; past days are refused. */

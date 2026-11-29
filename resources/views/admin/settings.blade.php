@@ -12,7 +12,7 @@
     $times = array_map(fn ($i) => sprintf('%02d:%02d', intdiv(300 + $i * 15, 60), (300 + $i * 15) % 60), range(0, (24 - 5) * 4 - 1));
     $ramadanTimes = array_map(fn ($i) => sprintf('%02d:%02d', intdiv($i, 4), ($i % 4) * 15), range(0, 24 * 4 - 1));
     $specialLabels = \App\Http\Controllers\Admin\MealController::SPECIAL_KINDS;
-    $weekdays = [1, 2, 3, 4, 5, 6, 7];
+    $weekdays = [7, 1, 2, 3, 4, 5, 6];
 @endphp
 <x-layouts.admin>
   <x-admin.section tone="ink">
