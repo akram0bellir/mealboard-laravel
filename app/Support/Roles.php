@@ -53,6 +53,30 @@ class Roles
         return in_array(self::normalize($value), ['manager', 'admin', 'super_admin', 'door'], true);
     }
 
+    /** Roles that an account may assign and accounts whose role may be managed. */
+    public static function editableRoles(?string $value): array
+    {
+        return match (self::normalize($value)) {
+            'super_admin' => ['employee', 'responsible', 'intern', 'manager', 'admin', 'super_admin', 'door'],
+            'admin' => ['employee', 'responsible', 'intern', 'manager'],
+            'manager' => ['employee', 'responsible', 'intern'],
+            default => [],
+        };
+    }
+
+    public static function canManage(?string $actorType, ?string $targetType): bool
+    {
+        $actor = self::normalize($actorType);
+        $target = self::normalize($targetType);
+
+        return match ($actor) {
+            'super_admin' => true,
+            'admin' => in_array($target, ['employee', 'responsible', 'intern', 'manager'], true),
+            'manager' => in_array($target, ['employee', 'responsible', 'intern'], true),
+            default => false,
+        };
+    }
+
     /** Where this account lands after signing in. */
     public static function home(?string $value): string
     {

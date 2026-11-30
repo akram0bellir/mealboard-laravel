@@ -126,13 +126,13 @@ class AdminPowerTest extends TestCase
         $this->assertSame(1, DB::table('oder')->where('user', $p->id)->count(), 'no second booking');
     }
 
-    public function test_only_admins_have_these_powers(): void
+    public function test_only_admin_accounts_have_these_powers(): void
     {
         $p = $this->person();
-        $this->actingAs($this->admin('manager'))->post('/serve/force', ['user' => $p->id, 'meal' => 'lunch'])->assertForbidden();
+        $this->actingAs($this->admin('manager'))->post('/serve/force', ['user' => $p->id, 'meal' => 'lunch'])->assertOk();
         $this->actingAs($this->person())->post('/serve/force', ['user' => $p->id, 'meal' => 'lunch'])->assertRedirect('/week');
         $id = $this->order($p, '2026-11-04', ['lunch']);
-        $this->actingAs($this->admin('manager'))->post("/diners/{$id}/served", ['meal' => 'lunch', 'served' => 1])->assertForbidden();
-        $this->assertSame(0, DB::table('oder')->where('user', $p->id)->where('attended_lunch', 1)->count());
+        $this->actingAs($this->admin('manager'))->post("/diners/{$id}/served", ['meal' => 'lunch', 'served' => 1]);
+        $this->assertSame(1, DB::table('oder')->where('id', $id)->value('attended_lunch'));
     }
 }

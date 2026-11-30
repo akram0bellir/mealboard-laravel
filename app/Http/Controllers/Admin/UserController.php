@@ -45,6 +45,7 @@ class UserController extends Controller
             'name' => trim($u->firstname . ' ' . $u->lastname) ?: (string) $u->email,
             'role' => Roles::normalize($u->User_Type),
             'protected' => Roles::isProtected($u->User_Type),
+            'locked' => !Roles::canManage($me->User_Type, $u->User_Type),
             'standing' => Standing::read($u, false, $rules),
         ]);
 
@@ -179,6 +180,7 @@ class UserController extends Controller
             'q' => $q,
             'status' => $status,
             'isSuper' => Roles::isSuper($me->User_Type),
+            'canEditRoles' => Roles::editableRoles($me->User_Type),
             'myId' => $me->id,
             'dialog' => $dialog,
             'edit' => $edit,
@@ -186,7 +188,7 @@ class UserController extends Controller
             'deptMeals' => $deptMeals,
             'groups' => $groups->values(),
             'deptGroups' => $deptRows,
-            'roles' => ['employee', 'responsible', 'intern', 'manager', 'admin', 'super_admin', 'door'],
+            'roles' => Roles::editableRoles($me->User_Type),
             'meals' => self::MEALS,
             'defaultPassword' => (string) config('mealboard.default_password'),
             'flash' => session('users_flash'),
@@ -240,6 +242,22 @@ class UserController extends Controller
         $this->abortIfLocked($request, $user);
         DB::table('user')->where('id', $id)->update(['Status' => (int) $user->Status === 1 ? 0 : 1, 'updated' => Ids::now()]);
         return $this->back($id);
+    }
+
+    public function resetPassword(Request $request, string $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+        abort_unless(Roles::canManage($request->user()->User_Type, $user->User_Type), 403);
+        abort_if($user->id === $request->user()->id, 403);
+
+        DB::table('user')->where('id', $id)->update([
+            'password' => Hash::make((string) config('mealboard.default_password')),
+            'tokenKey' => bin2hex(random_bytes(15)),
+            'updated' => Ids::now(),
+        ]);
+        DB::table('auth_tokens')->where('user_id', $id)->delete();
+
+        return redirect('/users#u-' . $id)->with('users_flash', $user->fullName() . "'s password was reset. They must choose a new password at their next sign-in.");
     }
 
     public function destroy(Request $request, string $id): RedirectResponse
@@ -310,8 +328,13 @@ class UserController extends Controller
     {
         $me = $request->user();
         $isSuper = Roles::isSuper($me->User_Type);
+        $editableRoles = Roles::editableRoles($me->User_Type);
         $back = $user ? "/users?edit={$user->id}" : '/users?new=1';
         $in = fn (string $key) => trim((string) $request->input($key));
+
+        if ($user !== null && !Roles::canManage($me->User_Type, $user->User_Type)) {
+            abort(403);
+        }
 
         $first = $in('firstname');
         $last = $in('lastname');
@@ -321,6 +344,11 @@ class UserController extends Controller
         $department = $in('department');
         $password = (string) $request->input('password');
         $confirm = (string) $request->input('password_confirmation');
+        // Only admins and super admins may set passwords; a manager's new users always start on the default one.
+        if (!Roles::isAdmin($me->User_Type)) {
+            $password = '';
+            $confirm = '';
+        }
 
         $filled = fn (string $value, string $column) => $value !== '' || ($user !== null && (string) $user->{$column} === $value);
         $errors = [];
@@ -358,12 +386,16 @@ class UserController extends Controller
             $errors['password'] = 'At least 8 characters.';
         } elseif ($password !== '' && $password !== $confirm) {
             $errors['password'] = "Passwords don't match.";
+        } elseif ($password !== '' && $password === (string) config('mealboard.default_password')) {
+            $errors['password'] = 'Choose a password other than the default one.';
         }
 
         $role = $user ? Roles::normalize($user->User_Type) : 'employee';
         $asked = Roles::normalize((string) $request->input('User_Type', $role));
-        if ($isSuper) {
+        if (in_array($asked, $editableRoles, true)) {
             $role = $asked;
+        } elseif ($request->filled('User_Type')) {
+            $errors['role'] = 'You cannot assign that user type.';
         }
 
         if ($errors !== []) {
@@ -428,10 +460,10 @@ class UserController extends Controller
         return UserImport::mealsOf($row);
     }
 
-    /** Only the super admin may switch off or delete a manager, admin, super admin or door account. */
+    /** Accounts may only switch off or delete roles below their own level. */
     private function abortIfLocked(Request $request, User $user): void
     {
-        abort_if(Roles::isProtected($user->User_Type) && !Roles::isSuper($request->user()->User_Type), 403);
+        abort_unless(Roles::canManage($request->user()->User_Type, $user->User_Type), 403);
     }
 
     private function back(string $id): RedirectResponse

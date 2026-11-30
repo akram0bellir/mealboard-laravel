@@ -15,6 +15,7 @@ class AdminNav extends Component
     /** [href, label, icon] */
     private const ITEMS = [
         ['/admin', 'Dashboard', 'layout-grid'],
+        ['/week', 'My meals', 'calendar-days'],
         ['/meals', 'Meal planning', 'calendar-days'],
         ['/kitchen', 'Kitchen counts', 'chef-hat'],
         ['/users', 'Users', 'users'],

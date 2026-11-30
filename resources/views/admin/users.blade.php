@@ -195,7 +195,7 @@
             @php
                 $u = $r['u'];
                 $active = (int) $u->Status === 1;
-                $locked = !$isSuper && $r['protected'];
+                $locked = $r['locked'];
                 $s = $r['standing'];
                 $blocked = $s['blocked_until'] !== '' && $s['blocked_until'] > Days::today();
             @endphp
@@ -259,9 +259,19 @@
               @endforeach
               <td class="{{ $cell }} rounded-e-full pe-3">
                 <div class="flex justify-end gap-1">
-                  <x-admin.btn :href="'/users?edit=' . $u->id" size="icon-sm" variant="ghost" aria-label="{{ t('Edit {0}', [0 => $r['name']]) }}"><x-lucide-pencil /></x-admin.btn>
+                  @if ($locked)
+                    <span class="inline-flex size-9 items-center justify-center rounded-full opacity-40" title="{{ t('This account is above your level.') }}"><x-lucide-pencil class="size-4" /></span>
+                  @else
+                    <x-admin.btn :href="'/users?edit=' . $u->id" size="icon-sm" variant="ghost" aria-label="{{ t('Edit {0}', [0 => $r['name']]) }}"><x-lucide-pencil /></x-admin.btn>
+                  @endif
+                  @if (!$locked && $u->id !== $myId)
+                    <form method="POST" action="/users/{{ $u->id }}/reset-password" onsubmit="return confirm('{{ t('Reset this password and require a new password at the next sign-in?') }}')">
+                      @csrf
+                      <x-admin.btn type="submit" size="icon-sm" variant="ghost" aria-label="{{ t('Reset password for {0}', [0 => $r['name']]) }}"><x-lucide-key-round /></x-admin.btn>
+                    </form>
+                  @endif
                   @if ($locked || $u->id === $myId)
-                    <span class="inline-flex size-9 items-center justify-center rounded-full opacity-40" title="{{ $u->id === $myId ? t("You can't delete your own account.") : t('Only the super admin can delete admins') }}"><x-lucide-trash-2 class="size-4" /></span>
+                    <span class="inline-flex size-9 items-center justify-center rounded-full opacity-40" title="{{ $u->id === $myId ? t("You can't delete your own account.") : t('This account is above your level.') }}"><x-lucide-trash-2 class="size-4" /></span>
                   @else
                     <x-admin.btn :href="'/users?delete=' . $u->id" size="icon-sm" variant="ghost" aria-label="{{ t('Delete {0}', [0 => $r['name']]) }}"><x-lucide-trash-2 /></x-admin.btn>
                   @endif
@@ -328,8 +338,8 @@
           <x-admin.input id="f-position" name="position" value="{{ $field('position', $e->Position ?? '') }}" placeholder="{{ t('e.g. Accountant') }}" :required="!$isEdit" />
         </x-admin.field>
 
-        <x-admin.field :label="t('User Type')" for="f-role" :hint="$isSuper ? null : t('Only the super admin can make someone an admin.')">
-          <x-admin.select id="f-role" name="User_Type" :disabled="!$isSuper">
+        <x-admin.field :label="t('User Type')" for="f-role" :hint="$isSuper ? null : t('Choose a role at or below your level.')">
+          <x-admin.select id="f-role" name="User_Type" :disabled="$canEditRoles === []">
             @foreach ($roles as $role)<option value="{{ $role }}" @selected($field('User_Type', $currentRole) === $role)>{{ t($roleLabel[$role]) }}</option>@endforeach
           </x-admin.select>
         </x-admin.field>
@@ -347,6 +357,7 @@
           <x-admin.input id="f-idu" type="number" name="id_user" value="{{ $field('id_user', $e->id_user ?? '') }}" placeholder="e.g. 2087" />
         </x-admin.field>
 
+        @if (App\Support\Roles::isAdmin(auth()->user()->User_Type))
         <x-admin.field :label="$isEdit ? t('New password') : t('Password')" for="f-pw" :error="$err('password') ? t($err('password')) : null"
                        :hint="$isEdit ? t('Leave blank to keep the current password.') : t('Leave blank for the default password.')">
           <x-admin.input id="f-pw" type="password" name="password" autocomplete="new-password" />
@@ -354,6 +365,7 @@
         <x-admin.field :label="t('Confirm password')" for="f-pw2">
           <x-admin.input id="f-pw2" type="password" name="password_confirmation" autocomplete="new-password" />
         </x-admin.field>
+        @endif
 
         <div class="sm:col-span-2">
           <p class="mb-3 px-1 text-[13px] font-medium">{{ t('Picture') }}</p>

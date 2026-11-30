@@ -43,6 +43,13 @@ class DaysAndRolesTest extends TestCase
             $this->assertTrue(Roles::isProtected($role), $role);
         }
         $this->assertFalse(Roles::isProtected('employee'));
+        $this->assertSame(['employee', 'responsible', 'intern', 'manager', 'admin', 'super_admin', 'door'], Roles::editableRoles('super_admin'));
+        $this->assertSame(['employee', 'responsible', 'intern', 'manager'], Roles::editableRoles('admin'));
+        $this->assertSame(['employee', 'responsible', 'intern'], Roles::editableRoles('manager'));
+        $this->assertTrue(Roles::canManage('admin', 'manager'));
+        $this->assertFalse(Roles::canManage('admin', 'admin'));
+        $this->assertFalse(Roles::canManage('manager', 'manager'));
+        $this->assertTrue(Roles::canManage('manager', 'responsible'));
         $this->assertSame('/admin', Roles::home('manager'));
         $this->assertSame('/week', Roles::home('intern'));
     }

@@ -1,8 +1,8 @@
-<?php
+﻿<?php
 
 return [
     // A sign-in with this password makes the person choose their own first.
-    'default_password' => env('MEALBOARD_DEFAULT_PASSWORD', '123456789'),
+    'default_password' => env('MEALBOARD_DEFAULT_PASSWORD', '1234'),
 
     // Photos (reports, profiles): uploads/<table>/<row id>/<file>. Outside public/, served by /files/...
     'upload_dir' => env('MEALBOARD_UPLOAD_DIR', storage_path('app/uploads')),

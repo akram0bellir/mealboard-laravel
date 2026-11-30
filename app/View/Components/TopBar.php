@@ -3,6 +3,7 @@
 namespace App\View\Components;
 
 use App\Services\Standing;
+use App\Support\Roles;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\Component;
@@ -22,6 +23,7 @@ class TopBar extends Component
         $user = Auth::user();
         $this->nav = [
             ['href' => '/week', 'label' => 'Week'],
+            ...(Roles::opensAdminSide($user?->User_Type) ? [['href' => '/admin', 'label' => 'Admin']] : []),
             ...($user?->role() === 'responsible' ? [['href' => '/team', 'label' => 'My team']] : []),
             ['href' => '/notifications', 'label' => 'Notifications'],
             ['href' => '/report', 'label' => 'Report'],

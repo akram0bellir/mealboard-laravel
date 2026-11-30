@@ -36,6 +36,9 @@ class AuthApi extends ApiBase
         if ((int) $user->Status !== 1) {
             $this->fail(400, 'This account is deactivated.');
         }
+        if ($password === (string) config('mealboard.default_password')) {
+            $this->fail(403, 'Password change required. Sign in on the web page to choose a new password.');
+        }
 
         $token = bin2hex(random_bytes(32));
         DB::table('auth_tokens')->insert([

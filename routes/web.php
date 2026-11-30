@@ -39,16 +39,17 @@ Route::post('/control', [\App\Http\Controllers\Control\ControlController::class,
 Route::get('/files/{table}/{id}/{name}', [FileController::class, 'show']);
 Route::get('/kitchen', [KitchenController::class, 'index']);
 
+// The personal booking page is available to every signed-in account.
+Route::middleware('auth')->controller(WeekController::class)->group(function () {
+    Route::get('/week', 'show');
+    Route::post('/week/review', 'review');
+    Route::post('/week/apply', 'apply');
+    Route::get('/week/cancel/{date}', 'cancelDialog')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    Route::post('/week/cancel/{date}', 'cancel')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
+});
+
 // Employee pages.
 Route::middleware(['auth', 'side:employee'])->group(function () {
-    Route::controller(WeekController::class)->group(function () {
-        Route::get('/week', 'show');
-        Route::post('/week/review', 'review');
-        Route::post('/week/apply', 'apply');
-        Route::get('/week/cancel/{date}', 'cancelDialog')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
-        Route::post('/week/cancel/{date}', 'cancel')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
-    });
-
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::post('/notifications/read', [NotificationController::class, 'readAll']);
 
@@ -142,6 +143,7 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::post('/users/{id}/lift', [UserController::class, 'lift']);
     Route::post('/users/{id}/allow', [UserController::class, 'allow']);
     Route::post('/users/{id}/active', [UserController::class, 'active']);
+    Route::post('/users/{id}/reset-password', [UserController::class, 'resetPassword']);
     Route::post('/users/{id}/delete', [UserController::class, 'destroy']);
 
     Route::get('/reports', [AdminReportController::class, 'index']);

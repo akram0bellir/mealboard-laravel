@@ -42,6 +42,17 @@ class ApiTest extends TestCase
         $this->postJson('/api/auth/login', ['email' => $d->email, 'password' => 'test12345'])->assertStatus(400);
     }
 
+    public function test_default_password_cannot_be_used_by_the_api(): void
+    {
+        $d = $this->door();
+        DB::table('user')->where('id', $d->id)->update(['password' => password_hash((string) config('mealboard.default_password'), PASSWORD_BCRYPT)]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => $d->email,
+            'password' => (string) config('mealboard.default_password'),
+        ])->assertStatus(403);
+    }
+
     public function test_refresh_logout_and_bad_tokens(): void
     {
         $d = $this->door();

@@ -11,6 +11,20 @@ class PagesAndSettingsTest extends TestCase
 {
     /* ---- employee pages ---- */
 
+    public function test_admin_and_manager_accounts_can_open_and_book_their_own_meals(): void
+    {
+        foreach (['admin', 'manager', 'super_admin'] as $role) {
+            $account = $this->admin($role);
+            $this->actingAs($account)->get('/week')->assertOk();
+            $this->actingAs($account)->post('/week/review', [
+                'sel' => ['2026-11-06' => ['lunch' => 'book']],
+            ])->assertRedirect('/week');
+            $this->actingAs($account)->post('/week/apply', [
+                'sel' => ['2026-11-06' => ['lunch' => 'book']],
+            ])->assertRedirect('/week');
+        }
+    }
+
     public function test_an_unread_notification_opens_the_popup_and_counts_in_the_top_bar(): void
     {
         $p = $this->person();

@@ -66,6 +66,34 @@ class AuthAndAccessTest extends TestCase
         $this->assertSame($p->id, session('first_login'));
     }
 
+    public function test_admin_and_manager_can_reset_passwords_only_for_managed_roles(): void
+    {
+        $employee = $this->person();
+        $manager = $this->admin('manager');
+        $admin = $this->admin('admin');
+
+        $this->actingAs($manager)->post("/users/{$employee->id}/reset-password")->assertRedirect('/users#u-' . $employee->id);
+        $this->assertTrue(password_verify((string) config('mealboard.default_password'), (string) DB::table('user')->where('id', $employee->id)->value('password')));
+        $this->actingAs($manager)->post("/users/{$admin->id}/reset-password")->assertForbidden();
+
+        $this->actingAs($admin)->post("/users/{$manager->id}/reset-password")->assertRedirect('/users#u-' . $manager->id);
+        $this->actingAs($admin)->post("/users/{$admin->id}/reset-password")->assertForbidden();
+    }
+
+    public function test_a_manager_cannot_change_a_password_when_editing_a_user(): void
+    {
+        $employee = $this->person();
+        $before = (string) DB::table('user')->where('id', $employee->id)->value('password');
+
+        $this->actingAs($this->admin('manager'))->post("/users/{$employee->id}", [
+            'firstname' => 'A', 'lastname' => 'B', 'position' => 'P', 'email' => $employee->email,
+            'department' => \App\Services\Departments::names()[0], 'Status' => 1,
+            'password' => 'newpassword1', 'password_confirmation' => 'newpassword1',
+        ]);
+
+        $this->assertSame($before, (string) DB::table('user')->where('id', $employee->id)->value('password'));
+    }
+
     public function test_guests_are_sent_to_the_login_page(): void
     {
         foreach (['/week', '/profile', '/admin', '/users', '/system'] as $url) {
@@ -92,16 +120,18 @@ class AuthAndAccessTest extends TestCase
 
     public function test_the_admin_side_never_shows_the_employee_pages(): void
     {
-        $this->actingAs($this->admin())->get('/week')->assertRedirect('/admin');
+        $this->actingAs($this->admin())->get('/week')->assertOk();
+        $this->actingAs($this->admin('manager'))->get('/week')->assertOk();
+        $this->actingAs($this->admin('super_admin'))->get('/week')->assertOk();
     }
 
-    public function test_a_manager_opens_only_four_pages(): void
+    public function test_a_manager_opens_every_admin_page_but_not_super_admin_pages(): void
     {
         $m = $this->admin('manager');
-        foreach (['/admin', '/meals', '/reports', '/statistics'] as $url) {
+        foreach (['/admin', '/meals', '/users', '/diners', '/attendance', '/serve', '/reports', '/statistics', '/invoices', '/penalties', '/admain_notifications'] as $url) {
             $this->actingAs($m)->get($url)->assertOk();
         }
-        foreach (['/users', '/diners', '/attendance', '/invoices', '/penalties', '/settings', '/system', '/serve', '/admain_notifications'] as $url) {
+        foreach (['/settings', '/system'] as $url) {
             $this->actingAs($m)->get($url)->assertForbidden();
         }
     }
