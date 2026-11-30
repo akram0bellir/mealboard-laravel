@@ -107,9 +107,9 @@ class ServeTest extends TestCase
         $this->actingAs($admin)->get('/serve?relay=1')->assertSee('Plug the USB relay');
     }
 
-    public function test_only_admins_serve(): void
+    public function test_only_the_admin_side_serves(): void
     {
-        $this->actingAs($this->admin('manager'))->get('/serve')->assertForbidden();
+        $this->actingAs($this->admin('manager'))->get('/serve')->assertOk();
         $this->actingAs($this->person())->get('/serve')->assertRedirect('/week');
     }
 }

@@ -77,6 +77,16 @@ class Roles
         };
     }
 
+    /**
+     * The shared kitchen login: an ordinary employee account whose username is listed in
+     * MEALBOARD_KITCHEN_USERNAMES (default "kitchen"). It only gets the kitchen counts.
+     */
+    public static function isKitchen(?string $username): bool
+    {
+        $names = array_filter(array_map(fn ($n) => mb_strtolower(trim($n)), explode(',', (string) config('mealboard.kitchen_usernames', 'kitchen'))));
+        return $username !== null && $username !== '' && in_array(mb_strtolower(trim($username)), $names, true);
+    }
+
     /** Where this account lands after signing in. */
     public static function home(?string $value): string
     {

@@ -21,7 +21,7 @@ class AuthController extends Controller
     public function show(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect(Roles::home(Auth::user()->User_Type));
+            return redirect(self::landing(Auth::user()));
         }
         return view('auth.login', ['mustChange' => session()->has('first_login')]);
     }
@@ -116,7 +116,12 @@ class AuthController extends Controller
     {
         Auth::login($user);
         $request->session()->regenerate();
-        return redirect(Roles::home($user->User_Type));
+        return redirect(self::landing($user));
+    }
+
+    private static function landing(User $user): string
+    {
+        return Roles::isKitchen($user->username) && !Roles::opensAdminSide($user->User_Type) ? '/kitchen' : Roles::home($user->User_Type);
     }
 
     private function loginError(string $message, string $login = ''): RedirectResponse

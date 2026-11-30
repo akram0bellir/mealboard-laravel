@@ -267,6 +267,30 @@ class SettingsController extends Controller
         return $this->back($card, $card === 'departments' ? 'Saved. New users from these departments start with these meals.' : 'Saved.');
     }
 
+    /**
+     * Saves one department's meals (the ticks on its row) and gives the same meals to everyone already in it.
+     * Everything else about those people (strikes, pauses, role, "multiple meals") is left alone.
+     */
+    public function applyDepartment(Request $request, string $id): RedirectResponse
+    {
+        $this->superOnly($request);
+        $row = DB::table('department_rules')->where('id', $id)->first();
+        if (!$row) {
+            return $this->back('departments', 'That department no longer exists.', false);
+        }
+        $meals = [];
+        foreach (['breakfast', 'lunch', 'dinner'] as $meal) {
+            $meals[$meal] = $request->boolean("meals.{$id}.{$meal}") ? 1 : 0;
+        }
+        $now = Ids::now();
+        DB::transaction(function () use ($id, $row, $meals, $now) {
+            DB::table('department_rules')->where('id', $id)->update(['breakefast' => $meals['breakfast'], 'lunch' => $meals['lunch'], 'dinner' => $meals['dinner'], 'updated' => $now]);
+            DB::table('user')->where('Department', $row->department)->update(['Breakfast' => $meals['breakfast'], 'Lunch' => $meals['lunch'], 'Dinner' => $meals['dinner'], 'updated' => $now]);
+        });
+        $count = DB::table('user')->where('Department', $row->department)->count();
+        return $this->back('departments', "Applied to {$count} " . ($count === 1 ? 'person' : 'people') . " in “{$row->department}”.");
+    }
+
     /** Add a department to the list (users store its name as text). */
     public function addDepartment(Request $request): RedirectResponse
     {

@@ -128,12 +128,48 @@ class AuthAndAccessTest extends TestCase
     public function test_a_manager_opens_every_admin_page_but_not_super_admin_pages(): void
     {
         $m = $this->admin('manager');
-        foreach (['/admin', '/meals', '/users', '/diners', '/attendance', '/serve', '/reports', '/statistics', '/invoices', '/penalties', '/admain_notifications'] as $url) {
+        foreach (['/admin', '/meals', '/users', '/attendance', '/serve', '/reports', '/statistics', '/invoices', '/penalties', '/admain_notifications'] as $url) {
             $this->actingAs($m)->get($url)->assertOk();
         }
         foreach (['/settings', '/system'] as $url) {
             $this->actingAs($m)->get($url)->assertForbidden();
         }
+    }
+
+    public function test_a_manager_cannot_book_people_but_admins_can(): void
+    {
+        $p = $this->person();
+        $m = $this->admin('manager');
+        $this->actingAs($m)->get('/diners')->assertForbidden();
+        $this->actingAs($m)->post('/diners', ['date' => '2026-11-06', 'users' => [$p->id], 'meals' => ['lunch']])->assertForbidden();
+        $this->actingAs($m)->get('/admin')->assertOk()->assertDontSee('href="/diners"', false);
+        $this->actingAs($this->admin('admin'))->get('/diners')->assertOk();
+        $this->actingAs($this->admin('super_admin'))->get('/diners')->assertOk();
+    }
+
+    public function test_apply_department_rules_gives_the_meals_to_everyone_in_it(): void
+    {
+        $name = \App\Services\Departments::names()[0];
+        $id = (string) \Illuminate\Support\Facades\DB::table('department_rules')->where('department', $name)->value('id');
+        $in = $this->person(['Department' => $name, 'Breakfast' => 0, 'Lunch' => 0, 'Dinner' => 1]);
+        $out = $this->person(['Department' => 'Elsewhere', 'Breakfast' => 0, 'Lunch' => 0, 'Dinner' => 1]);
+
+        $this->actingAs($this->admin('admin'))->post("/settings/departments/{$id}/apply", ['meals' => [$id => ['lunch' => 1]]])->assertForbidden();
+        $this->actingAs($this->admin('super_admin'))->post("/settings/departments/{$id}/apply", ['meals' => [$id => ['breakfast' => 1, 'lunch' => 1]]])->assertRedirect('/settings#departments');
+
+        $u = \Illuminate\Support\Facades\DB::table('user')->where('id', $in->id)->first();
+        $this->assertSame([1, 1, 0], [(int) $u->Breakfast, (int) $u->Lunch, (int) $u->Dinner]);
+        $o = \Illuminate\Support\Facades\DB::table('user')->where('id', $out->id)->first();
+        $this->assertSame([0, 0, 1], [(int) $o->Breakfast, (int) $o->Lunch, (int) $o->Dinner]);
+    }
+
+    public function test_the_shared_kitchen_login_lands_on_the_kitchen_counts(): void
+    {
+        $k = $this->person(['username' => 'kitchen', 'password' => password_hash('Secret-pass-9', PASSWORD_BCRYPT)]);
+        $this->post('/login', ['email' => 'kitchen', 'password' => 'Secret-pass-9'])->assertRedirect('/kitchen');
+        $this->actingAs($k)->get('/kitchen')->assertOk()->assertSee('href="/kitchen"', false)->assertDontSee('href="/notifications"', false);
+        $this->assertTrue(\App\Support\Roles::isKitchen('Kitchen'));
+        $this->assertFalse(\App\Support\Roles::isKitchen('akram'));
     }
 
     public function test_an_admin_opens_everything_but_the_super_admin_pages(): void

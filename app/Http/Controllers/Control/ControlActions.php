@@ -845,14 +845,16 @@ class ControlActions
             self::fail(400, 'The sheet is empty.');
         }
         $headRow = array_key_first($rows);
+        // "Menu EN", "menu-en" and "MENU_EN" are all the same column.
+        $key = fn (string $h): string => trim((string) preg_replace('/[\s_\-.]+/u', '_', mb_strtolower(trim(str_replace("\u{FEFF}", '', $h)))), '_');
         $col = [];
         foreach ($rows[$headRow] as $i => $h) {
-            $col[mb_strtolower(trim(str_replace("\u{FEFF}", '', $h)))] = $i;
+            $col[$key((string) $h)] = $i;
         }
-        $find = function (array $names) use ($col): ?int {
+        $find = function (array $names) use ($col, $key): ?int {
             foreach ($names as $n) {
-                if (isset($col[$n])) {
-                    return $col[$n];
+                if (isset($col[$key($n)])) {
+                    return $col[$key($n)];
                 }
             }
             return null;
@@ -863,7 +865,7 @@ class ControlActions
         $descCol = $find(['menu_ar', 'description', 'desc']);
         $mealCol = $find(['meal', 'repas']);
         if ($dateCol === null || ($nameCol === null && $fullCol === null)) {
-            self::fail(400, 'Missing columns: need "date" and a dish column ("menu_en", "title" or "menu").');
+            self::fail(400, 'Missing columns: need "date" and a dish column ("menu_en", "title" or "menu"). Columns found: ' . implode(', ', array_map('strval', $rows[$headRow])));
         }
 
         $mealOf = fn (string $v): ?string => match (mb_strtolower(trim($v))) {
@@ -896,9 +898,14 @@ class ControlActions
                 if (preg_match('/^\d{4,6}(\.\d+)?$/', $raw) && (float) $raw > 20000 && (float) $raw < 80000) {
                     $raw = gmdate('Y-m-d', (int) (((float) $raw - 25569) * 86400)); // Excel date number
                 }
+                // 18/11/2026, 18-11-2026, 18.11.26 (day first, as in French and Arabic sheets) become 2026-11-18.
+                if (preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})(?:\D.*)?$#', $raw, $d)) {
+                    $year = strlen($d[3]) === 2 ? 2000 + (int) $d[3] : (int) $d[3];
+                    $raw = sprintf('%04d-%02d-%02d', $year, (int) $d[2], (int) $d[1]);
+                }
                 $day = self::dayKey($raw);
                 if ($day === '') {
-                    $skipped[] = ['line' => $line, 'reason' => "Bad date \"{$raw}\""];
+                    $skipped[] = ['line' => $line, 'reason' => "Bad date \"{$raw}\" (use 2026-11-18 or 18/11/2026)"];
                     continue;
                 }
                 if ($name === '') {

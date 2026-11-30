@@ -255,10 +255,15 @@
                     @foreach ($meals as $m)
                       <td class="py-3 text-center"><span class="inline-flex justify-center"><x-admin.check id="dr-{{ $row->id }}-{{ $m }}" name="meals[{{ $row->id }}][{{ $m }}]" :checked="$on[$m]" :label="t('Department {0} can book {1}', [0 => $d, 1 => mb_strtolower(t(ucfirst($m)))])" /></span></td>
                     @endforeach
+                    <td class="py-3 text-end">
+                      <x-admin.btn type="submit" variant="ghost" formaction="/settings/departments/{{ $row->id }}/apply"
+                                   onclick="return confirm(@js(t('Give these meals to everyone already in {0}?', [0 => $d])))">{{ t('Apply to all users') }}</x-admin.btn>
+                    </td>
                   </tr>
                 @endforeach
               </tbody>
             </table>
+            <p class="text-[13px] text-mute">{{ t('"Apply to all users" saves the ticks on that row and sets the same meals for every person already in the department.') }}</p>
             <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save department rules') }}</x-admin.btn>{!! $note('departments') !!}</div>
           </form>
         </x-admin.card>

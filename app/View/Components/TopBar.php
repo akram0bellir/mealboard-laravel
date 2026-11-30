@@ -21,7 +21,10 @@ class TopBar extends Component
     public function __construct()
     {
         $user = Auth::user();
-        $this->nav = [
+        $this->nav = Roles::isKitchen($user?->username) && !Roles::opensAdminSide($user?->User_Type) ? [
+            ['href' => '/kitchen', 'label' => 'Kitchen counts'],
+            ['href' => '/profile', 'label' => 'Profile'],
+        ] : [
             ['href' => '/week', 'label' => 'Week'],
             ...(Roles::opensAdminSide($user?->User_Type) ? [['href' => '/admin', 'label' => 'Admin']] : []),
             ...($user?->role() === 'responsible' ? [['href' => '/team', 'label' => 'My team']] : []),

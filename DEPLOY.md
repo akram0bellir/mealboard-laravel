@@ -19,6 +19,17 @@
    ```
    Use `git ftp catchup` instead if the server already has the current files.
 
+## This project's server (FTPS, explicit TLS, port 21)
+Host `lhwp3421.webapps.net` (81.88.53.171), user `akram.bellir@mealboard.ldmgroupe-app.com`. The password is NOT stored in this file.
+```
+git config git-ftp.url "ftps://lhwp3421.webapps.net:21/"
+git config git-ftp.user "akram.bellir@mealboard.ldmgroupe-app.com"
+git config git-ftp.password "THE_PASSWORD"
+git ftp init -vv        # or: git ftp catchup -vv  (if the server already has the current files)
+```
+If the TLS certificate is refused add `git config git-ftp.insecure 1`; if `ftps://` fails try `ftpes://`.
+Look at the server's folders before the first `init` (`curl --ssl-reqd --user USER ftp://lhwp3421.webapps.net/`) so the URL points at the folder that holds `app/`, `public/`, `vendor/`, and use `catchup`, not `init`, if the site is already live. Note this FTP account is for `mealboard.ldmgroupe-app.com`; the live site is `meal.ldmgroupe.net`, so check it is the same folder.
+
 ## SFTP instead of FTP (recommended, encrypted)
 Needs SSH/SFTP enabled on the host (port 22, or the port your host gives you). Check support: `curl -V` should list `sftp` under Protocols.
 
