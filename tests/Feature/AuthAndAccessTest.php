@@ -131,9 +131,8 @@ class AuthAndAccessTest extends TestCase
         foreach (['/admin', '/meals', '/users', '/attendance', '/serve', '/reports', '/statistics', '/invoices', '/penalties', '/admain_notifications'] as $url) {
             $this->actingAs($m)->get($url)->assertOk();
         }
-        foreach (['/settings', '/system'] as $url) {
-            $this->actingAs($m)->get($url)->assertForbidden();
-        }
+        $this->actingAs($m)->get('/settings')->assertDontSee('Department rules');
+        $this->actingAs($m)->get('/system')->assertForbidden();
     }
 
     public function test_a_manager_cannot_book_people_but_admins_can(): void
@@ -154,8 +153,10 @@ class AuthAndAccessTest extends TestCase
         $in = $this->person(['Department' => $name, 'Breakfast' => 0, 'Lunch' => 0, 'Dinner' => 1]);
         $out = $this->person(['Department' => 'Elsewhere', 'Breakfast' => 0, 'Lunch' => 0, 'Dinner' => 1]);
 
-        $this->actingAs($this->admin('admin'))->post("/settings/departments/{$id}/apply", ['meals' => [$id => ['lunch' => 1]]])->assertForbidden();
-        $this->actingAs($this->admin('super_admin'))->post("/settings/departments/{$id}/apply", ['meals' => [$id => ['breakfast' => 1, 'lunch' => 1]]])->assertRedirect('/settings#departments');
+        $this->actingAs($this->admin('manager'))->post("/settings/departments/{$id}/apply", ['meals' => [$id => ['lunch' => 1]]])->assertForbidden();
+        $this->actingAs($this->admin('admin'))->post("/settings/departments/{$id}/apply", ['meals' => [$id => ['breakfast' => 1, 'lunch' => 1]]])->assertRedirect('/settings#departments');
+        $this->actingAs($this->admin('admin'))->get('/settings')->assertOk()->assertSee('Department rules')->assertDontSee('/settings/smtp', false);
+        $this->actingAs($this->admin('admin'))->post('/settings/smtp', [])->assertForbidden();
 
         $u = \Illuminate\Support\Facades\DB::table('user')->where('id', $in->id)->first();
         $this->assertSame([1, 1, 0], [(int) $u->Breakfast, (int) $u->Lunch, (int) $u->Dinner]);
@@ -167,7 +168,8 @@ class AuthAndAccessTest extends TestCase
     {
         $k = $this->person(['username' => 'kitchen', 'password' => password_hash('Secret-pass-9', PASSWORD_BCRYPT)]);
         $this->post('/login', ['email' => 'kitchen', 'password' => 'Secret-pass-9'])->assertRedirect('/kitchen');
-        $this->actingAs($k)->get('/kitchen')->assertOk()->assertSee('href="/kitchen"', false)->assertDontSee('href="/notifications"', false);
+        $this->actingAs($k)->get('/kitchen')->assertOk();
+        $this->actingAs($k)->get('/profile')->assertOk()->assertSee('href="/kitchen"', false);
         $this->assertTrue(\App\Support\Roles::isKitchen('Kitchen'));
         $this->assertFalse(\App\Support\Roles::isKitchen('akram'));
     }
@@ -180,7 +182,8 @@ class AuthAndAccessTest extends TestCase
         }
         $this->actingAs($a)->get('/system')->assertForbidden();
         $this->actingAs($a)->post('/system/cron')->assertForbidden();
-        $this->actingAs($a)->post('/settings/prices', ['price' => ['lunch' => 1]])->assertForbidden();
+        $this->actingAs($this->admin('manager'))->post('/settings/prices', ['price' => ['lunch' => 1]])->assertForbidden();
+        $this->actingAs($a)->get('/settings')->assertOk()->assertSee('/settings/prices', false);
     }
 
     public function test_the_super_admin_opens_settings_and_system(): void

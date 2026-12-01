@@ -54,7 +54,7 @@
         if (v !== null && typeof v === 'object') v = JSON.stringify(v);
         if (typeof v === 'boolean') v = v ? '✔' : '';
         const s = String(v ?? '');
-        html += '<td title="' + esc(s.length > 60 ? s : '') + '">' + esc(s.length > 120 ? s.slice(0, 120) + '…' : s) + '</td>';
+        html += '<td title="' + esc(s.length > 60 ? s : '') + '">' + esc(s.length > (opts.max || 120) ? s.slice(0, opts.max || 120) + '…' : s) + '</td>';
       });
       if (acts.length) {
         html += '<td class="acts">' + acts.map((a, j) => '<button class="small ' + (a.cls || '') + '" data-row="' + i + '" data-act="' + j + '">' + esc(a.label) + '</button>').join('') + '</td>';
@@ -764,6 +764,58 @@
       rowClass: (r) => (r.result === 'ok' ? '' : 'bad'),
     });
   };
+
+  /* --------------------------- logs and history ------------------------- */
+
+  let logsReady = false;
+  loaders.logs = async () => {
+    const source = $('#logs-source');
+    const body = { source: source.value || 'app', q: $('#logs-q').value, level: $('#logs-level').value, limit: +$('#logs-limit').value };
+    const res = await api('logs', body);
+    if (!logsReady) {
+      source.innerHTML = Object.entries(res.sources).map(([k, v]) => '<option value="' + esc(k) + '">' + esc(v) + '</option>').join('');
+      source.value = body.source;
+      logsReady = true;
+    }
+    $('#logs-level-wrap').hidden = source.value !== 'app';
+    $('#logs-count').textContent = res.rows.length + ' shown';
+    mountTable($('#logs-rows'), res.rows, {
+      max: 400,
+      rowClass: (r) => (/^(ERROR|CRITICAL|ALERT|EMERGENCY)$/.test(r.level || '') || r.result === 'FAILED' || /FAILED/.test(r.status || '') ? 'bad' : ''),
+    });
+  };
+  // Export: asks for everything the current choice matches (up to 50,000 rows) and saves it as a file.
+  async function exportLogs(kind) {
+    const source = $('#logs-source').value || 'app';
+    const res = await api('logs', { source, q: $('#logs-q').value, level: $('#logs-level').value, limit: 50000, export: true });
+    if (!res.rows.length) { toast('Nothing to export.', false); return; }
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    let text; let type; let ext;
+    if (kind === 'json') {
+      text = JSON.stringify(res.rows, null, 2); type = 'application/json'; ext = 'json';
+    } else {
+      const cols = [...new Set(res.rows.flatMap((r) => Object.keys(r)))];
+      const cell = (v) => {
+        if (v !== null && typeof v === 'object') v = JSON.stringify(v);
+        const s = String(v ?? '');
+        return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      // Semicolons and a byte-order mark: opens correctly in Excel with accents (French/Arabic settings).
+      text = '﻿' + [cols.map(cell).join(';')].concat(res.rows.map((r) => cols.map((c) => cell(r[c])).join(';'))).join('\r\n');
+      type = 'text/csv;charset=utf-8'; ext = 'csv';
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = 'mealboard-' + source + '-' + stamp + '.' + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Exported ' + res.rows.length + ' rows');
+  }
+  $$('[data-export]').forEach((b) => b.addEventListener('click', () => exportLogs(b.dataset.export).catch((e) => toast(e.message, false))));
+
+  let logsTimer = null;
+  ['#logs-source', '#logs-level', '#logs-limit'].forEach((s) => $(s).addEventListener('change', () => loaders.logs().catch((e) => toast(e.message, false))));
+  $('#logs-q').addEventListener('input', () => { clearTimeout(logsTimer); logsTimer = setTimeout(() => loaders.logs().catch((e) => toast(e.message, false)), 350); });
 
   /* -------------------------- buttons and forms ------------------------- */
 

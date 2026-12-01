@@ -132,7 +132,8 @@ class AdminPowerTest extends TestCase
         $this->actingAs($this->admin('manager'))->post('/serve/force', ['user' => $p->id, 'meal' => 'lunch'])->assertOk();
         $this->actingAs($this->person())->post('/serve/force', ['user' => $p->id, 'meal' => 'lunch'])->assertRedirect('/week');
         $id = $this->order($p, '2026-11-04', ['lunch']);
-        $this->actingAs($this->admin('manager'))->post("/diners/{$id}/served", ['meal' => 'lunch', 'served' => 1]);
+        $this->actingAs($this->admin('manager'))->post("/diners/{$id}/served", ['meal' => 'lunch', 'served' => 1])->assertForbidden();
+        $this->actingAs($this->admin('admin'))->post("/diners/{$id}/served", ['meal' => 'lunch', 'served' => 1]);
         $this->assertSame(1, DB::table('oder')->where('id', $id)->value('attended_lunch'));
     }
 }

@@ -139,6 +139,7 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::get('/users', [UserController::class, 'index']);
     Route::post('/users', [UserController::class, 'store']);
     Route::post('/users/import', [UserController::class, 'import']);
+    Route::post('/users/bulk', [UserController::class, 'bulk']);
     Route::post('/users/{id}', [UserController::class, 'update']);
     Route::post('/users/{id}/strike', [UserController::class, 'strike']);
     Route::post('/users/{id}/lift', [UserController::class, 'lift']);

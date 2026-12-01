@@ -43,7 +43,8 @@ class AdminNav extends Component
     {
         $user = Auth::user();
         $this->super = Roles::isSuper($user->User_Type);
-        $items = $this->super ? [...self::ITEMS, ['/settings', 'Settings', 'settings'], ['/system', 'System', 'activity']] : self::ITEMS;
+        $items = $this->super ? [...self::ITEMS, ['/settings', 'Settings', 'settings'], ['/system', 'System', 'activity']]
+            : (Roles::isAdmin($user->User_Type) ? [...self::ITEMS, ['/settings', 'Settings', 'settings']] : self::ITEMS);
         $this->items = array_values(array_filter($items, fn ($i) => AdminPage::canOpen($user->User_Type, $i[0])));
         $this->unread = (int) DB::table('reports')->where('read', 0)->count();
         $this->name = $user->fullName();

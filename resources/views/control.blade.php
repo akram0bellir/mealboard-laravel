@@ -42,6 +42,7 @@
     <button data-tab="tables">Tables</button>
     <button data-tab="email">E-mail &amp; doors</button>
     <button data-tab="activity">Activity</button>
+    <button data-tab="logs">Logs &amp; history</button>
   </nav>
   <span class="who">
     <button type="button" class="icon-btn theme-btn" data-theme-toggle title="Theme"><i class="ri ri-auto"></i></button>
@@ -375,6 +376,30 @@
 <section data-panel="activity" hidden>
   <div class="bar"><h2>What was done from this panel</h2><button data-run="activity">Refresh</button></div>
   <div id="activity-rows" class="scroll"></div>
+</section>
+
+<!-- LOGS AND HISTORY -->
+<section data-panel="logs" hidden>
+  <div class="bar">
+    <h2>Logs &amp; history</h2>
+    <span class="hint" id="logs-count"></span>
+    <span class="grow"></span>
+    <button class="primary" data-run="logs"><i class="ri ri-refresh"></i> Refresh</button>
+  </div>
+  <div class="bar">
+    <label>Show <select id="logs-source"><option value="app">Application errors (laravel.log)</option></select></label>
+    <label id="logs-level-wrap">Level
+      <select id="logs-level">
+        <option value="">All</option><option>ERROR</option><option>WARNING</option><option>INFO</option><option>DEBUG</option><option>CRITICAL</option>
+      </select>
+    </label>
+    <label>Rows <select id="logs-limit"><option>100</option><option selected>200</option><option>500</option><option>1000</option></select></label>
+    <input id="logs-q" type="search" placeholder="Search in the list…" autocomplete="off">
+    <span class="grow"></span>
+    <button type="button" data-export="csv" title="Everything this list matches (up to 50,000 rows), for Excel">Export CSV</button>
+    <button type="button" data-export="json" title="Same, as a JSON file">Export JSON</button>
+  </div>
+  <div id="logs-rows" class="scroll"></div>
 </section>
 
 </main>

@@ -84,6 +84,32 @@
     @if ($flash)
       <p role="status" class="mt-6 rounded-full bg-booked px-5 py-3 text-[15px] font-medium text-booked-ink">{{ t($flash) }}</p>
     @endif
+    @if ($q !== '' || $status !== 'all' || $advanced > 0)
+      <details class="mt-6 rounded-card bg-page p-5">
+        <summary class="cursor-pointer text-[15px] font-medium">{{ t('Edit all {0} people in this list at once', [0 => $matches]) }}</summary>
+        <form method="post" action="/users/bulk{{ request()->getQueryString() ? '?' . request()->getQueryString() : '' }}" class="mt-4 flex flex-col gap-4"
+              onsubmit="return confirm(@js(t('Change all {0} people in this list?', [0 => $matches])))">
+          @csrf
+          <p class="text-[13px] text-mute">{{ t('Leave a choice on “Keep” to not change it. Your own account and higher roles are skipped.') }}</p>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            @foreach (['breakfast' => 'Breakfast', 'lunch' => 'Lunch', 'dinner' => 'Dinner', 'multiple' => 'Several meals a day'] as $key => $label)
+              <label class="flex flex-col gap-1 text-[13px]">{{ t($label) }}
+                <select name="{{ $key }}" class="rounded-full bg-cream px-3 py-2 text-[14px] text-ink">
+                  <option value="">{{ t('Keep') }}</option><option value="yes">{{ t('Yes') }}</option><option value="no">{{ t('No') }}</option>
+                </select>
+              </label>
+            @endforeach
+            <label class="flex flex-col gap-1 text-[13px]">{{ t('Department') }}
+              <select name="department" class="rounded-full bg-cream px-3 py-2 text-[14px] text-ink">
+                <option value="">{{ t('Keep') }}</option>
+                @foreach ($departments as $d)<option>{{ $d }}</option>@endforeach
+              </select>
+            </label>
+          </div>
+          <div><x-admin.btn type="submit">{{ t('Apply to all {0}', [0 => $matches]) }}</x-admin.btn></div>
+        </form>
+      </details>
+    @endif
     @if ($imported)
       <div role="status" class="mt-6 rounded-card bg-booked p-5 text-[15px] text-booked-ink">
         <p class="font-medium">{{ t('Imported {count} users.', ['count' => $imported['done']]) }}@if (count($imported['skipped'])) · {{ t('{count} skipped', ['count' => count($imported['skipped'])]) }}@endif</p>

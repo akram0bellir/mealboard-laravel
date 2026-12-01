@@ -32,7 +32,8 @@ class SettingsController extends Controller
 
     public function index(Request $request): View
     {
-        if (!Roles::isSuper($request->user()->User_Type)) {
+        // Admins see only the department cards; the rest of the page is for super admins.
+        if (!Roles::isAdmin($request->user()->User_Type)) {
             return view('admin.soon', ['page' => 'Settings']);
         }
 
@@ -59,6 +60,7 @@ class SettingsController extends Controller
         $managers = ManagerMeals::load();
 
         return view('admin.settings', [
+            'full' => Roles::isSuper($request->user()->User_Type),
             'rules' => $rules,
             'autoOn' => $m !== [],
             'autoDay' => $m[1] ?? Days::add(Days::today(), 1),
@@ -82,7 +84,7 @@ class SettingsController extends Controller
 
     public function prices(Request $request): RedirectResponse
     {
-        $this->superOnly($request);
+        $this->adminOnly($request);
         $currency = mb_strtoupper(trim((string) $request->input('currency')));
         $vat = (float) $request->input('vat');
         $days = $request->input('paymentDays');
@@ -246,8 +248,8 @@ class SettingsController extends Controller
     /** Each department's meal-time group, and the meals its new users start with (the "department rules"). */
     public function departments(Request $request): RedirectResponse
     {
-        $this->superOnly($request);
         $card = $request->input('card') === 'departments' ? 'departments' : 'times';
+        $card === 'departments' ? $this->adminOnly($request) : $this->superOnly($request);
         $groups = DB::table('meal_groups')->pluck('meal', 'id');
         // Fields are keyed by the department row's id: names can hold dots or brackets.
         foreach (DB::table('department_rules')->get() as $row) {
@@ -273,7 +275,7 @@ class SettingsController extends Controller
      */
     public function applyDepartment(Request $request, string $id): RedirectResponse
     {
-        $this->superOnly($request);
+        $this->adminOnly($request);
         $row = DB::table('department_rules')->where('id', $id)->first();
         if (!$row) {
             return $this->back('departments', 'That department no longer exists.', false);
@@ -294,7 +296,7 @@ class SettingsController extends Controller
     /** Add a department to the list (users store its name as text). */
     public function addDepartment(Request $request): RedirectResponse
     {
-        $this->superOnly($request);
+        $this->adminOnly($request);
         $name = Departments::clean((string) $request->input('name'));
         if ($name === '') {
             return $this->back('department-list', 'Type a department name.', false);
@@ -309,7 +311,7 @@ class SettingsController extends Controller
     /** Remove a department from the list, only when nobody is in it. */
     public function deleteDepartment(Request $request, string $id): RedirectResponse
     {
-        $this->superOnly($request);
+        $this->adminOnly($request);
         $row = DB::table('department_rules')->where('id', $id)->first();
         if (!$row) {
             return $this->back('department-list', 'That department no longer exists.', false);
@@ -415,6 +417,12 @@ class SettingsController extends Controller
     private function openLunch()
     {
         return DB::table('oder')->where('date', '>=', Days::today() . ' 00:00:00.000')->where('bool2', 1)->where('no_show_lunch', 0)->get();
+    }
+
+    /** Admins and super admins (department rules and list). */
+    private function adminOnly(Request $request): void
+    {
+        abort_unless(Roles::isAdmin($request->user()->User_Type), 403);
     }
 
     private function superOnly(Request $request): void

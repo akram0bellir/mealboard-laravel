@@ -28,7 +28,8 @@ class UserController extends Controller
 {
     private const MEALS = ['breakfast' => 'Breakfast', 'lunch' => 'Lunch', 'dinner' => 'Dinner'];
 
-    public function index(Request $request): View
+    /** The people the search box and column filters (query string) currently match, before sorting and paging. */
+    private function matching(Request $request): array
     {
         $rules = BookingRules::current();
         $me = $request->user();
@@ -36,8 +37,6 @@ class UserController extends Controller
         $status = (string) $request->query('status', 'all');
 
         $all = DB::table('user')->orderBy('firstname')->orderBy('lastname')->get();
-        $groups = MealTimes::groups();
-        $deptRows = DB::table('department_rules')->get()->keyBy('department');
 
         // Cheap fields for everyone (needed to filter and sort); the lunch slot is worked out below, for the shown page only.
         $rows = $all->map(fn ($u) => [
@@ -117,6 +116,16 @@ class UserController extends Controller
             }
             return true;
         })->values();
+
+        return compact('rules', 'me', 'q', 'status', 'all', 'filters', 'advanced', 'departmentNames', 'visible');
+    }
+
+    public function index(Request $request): View
+    {
+        ['rules' => $rules, 'me' => $me, 'q' => $q, 'status' => $status, 'all' => $all, 'filters' => $filters, 'advanced' => $advanced, 'departmentNames' => $departmentNames, 'visible' => $visible] = $this->matching($request);
+        $groups = MealTimes::groups();
+        $deptRows = DB::table('department_rules')->get()->keyBy('department');
+
         $byDept = fn ($r) => mb_strtolower(trim((string) $r['u']->Department)) . '|' . mb_strtolower($r['name']);
         $byPosition = fn ($r) => mb_strtolower(trim((string) $r['u']->Position)) . '|' . mb_strtolower($r['name']);
         $visible = match ($filters['sort']) {
@@ -234,6 +243,43 @@ class UserController extends Controller
         abort_if($column === null, 422);
         DB::table('user')->where('id', $id)->update([$column => $request->boolean('value') ? 1 : 0, 'updated' => Ids::now()]);
         return $this->back($id);
+    }
+
+    /** Change meal permissions and/or the department of everyone the current filters match, in one go. */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $back = '/users' . ($request->getQueryString() ? '?' . $request->getQueryString() : '');
+        $m = $this->matching($request);
+        if ($m['q'] === '' && $m['status'] === 'all' && $m['advanced'] === 0) {
+            return redirect($back)->with('users_flash', 'Filter the list first, so you do not change everybody by mistake.');
+        }
+
+        $set = [];
+        foreach (['breakfast' => 'Breakfast', 'lunch' => 'Lunch', 'dinner' => 'Dinner', 'multiple' => 'multiple_meals'] as $key => $column) {
+            $value = (string) $request->input($key, '');
+            if ($value === 'yes' || $value === 'no') {
+                $set[$column] = $value === 'yes' ? 1 : 0;
+            }
+        }
+        $department = trim((string) $request->input('department', ''));
+        if ($department !== '') {
+            abort_unless(in_array($department, $m['departmentNames'], true), 422);
+            $set['Department'] = $department;
+        }
+        if ($set === []) {
+            return redirect($back)->with('users_flash', 'Choose at least one thing to change.');
+        }
+        $set['updated'] = Ids::now();
+
+        $ids = $m['visible']
+            ->filter(fn ($r) => !$r['locked'] && $r['u']->id !== $m['me']->id)
+            ->map(fn ($r) => $r['u']->id)->values();
+        foreach ($ids->chunk(500) as $chunk) {
+            DB::table('user')->whereIn('id', $chunk->all())->update($set);
+        }
+        $skipped = $m['visible']->count() - $ids->count();
+
+        return redirect($back)->with('users_flash', "Updated {$ids->count()} people" . ($skipped ? " ({$skipped} skipped: your own account or higher roles)." : '.'));
     }
 
     public function active(Request $request, string $id): RedirectResponse

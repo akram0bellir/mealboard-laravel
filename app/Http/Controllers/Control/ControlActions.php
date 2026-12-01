@@ -31,7 +31,7 @@ class ControlActions
     public const TEST_PREFIX = 'test_';
 
     /** Actions that only read: not written to the activity log. */
-    public const READ_ACTIONS = ['health', 'cron_state', 'cron_preview', 'today_bookings', 'emails_list', 'injected', 'tables', 'table_rows', 'table_columns', 'activity'];
+    public const READ_ACTIONS = ['health', 'cron_state', 'cron_preview', 'today_bookings', 'emails_list', 'injected', 'tables', 'table_rows', 'table_columns', 'activity', 'logs'];
 
     /** Internal tables the panel shows (read only) and how they are sorted. */
     private const INTERNAL_TABLES = [
@@ -103,6 +103,7 @@ class ControlActions
             'table_save' => $this->tableSave($b),
             'table_columns' => ['columns' => $this->tableColumns($this->knownTable((string) ($b['table'] ?? '')))],
 
+            'logs' => ['sources' => ControlLogs::SOURCES, 'rows' => (new ControlLogs())->rows((string) ($b['source'] ?? 'app'), (string) ($b['q'] ?? ''), (string) ($b['level'] ?? ''), (int) ($b['limit'] ?? 200), !empty($b['export']))],
             'activity' => ['rows' => array_map(fn ($e) => $e + ['atText' => self::msText((int) $e['at'])], Settings::get('control_log'))],
 
             default => throw new ControlError(404, 'Unknown action.'),
@@ -115,7 +116,7 @@ class ControlActions
         try {
             $log = Settings::get('control_log');
             array_unshift($log, ['at' => Cron::nowMs(), 'action' => $action, 'ok' => $ok, 'summary' => mb_substr($summary, 0, 500), 'by' => $this->by]);
-            Settings::put('control_log', array_slice($log, 0, 100));
+            Settings::put('control_log', array_slice($log, 0, 500));
         } catch (\Throwable $e) {
             report($e);
         }

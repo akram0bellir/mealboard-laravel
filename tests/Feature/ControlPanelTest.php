@@ -93,6 +93,12 @@ class ControlPanelTest extends TestCase
         $this->act('today_bookings')->assertOk()->assertJsonStructure(['date', 'peopleCount', 'meals' => ['lunch' => ['booked', 'served', 'missed', 'left']], 'people']);
         $this->act('injected')->assertOk()->assertJsonStructure(['test people (by username)']);
         $this->act('activity')->assertOk()->assertJsonStructure(['rows']);
+        foreach (array_keys(\App\Http\Controllers\Control\ControlLogs::SOURCES) as $source) {
+            $this->act('logs', ['source' => $source, 'q' => '', 'limit' => 50])->assertOk()->assertJsonStructure(['sources', 'rows']);
+        }
+        $this->act('logs', ['source' => 'app', 'level' => 'ERROR', 'q' => 'zzz-nothing-matches'])->assertOk()->assertJsonCount(0, 'rows');
+        $this->act('logs', ['source' => 'bookings', 'limit' => 50000, 'export' => true])->assertOk()->assertJsonStructure(['rows']);
+        $this->act('logs', ['source' => 'nope'])->assertStatus(422);
         $tables = collect($this->act('tables')->assertOk()->json('tables'));
         $this->assertSame(DB::table('oder')->count(), $tables->firstWhere('name', 'oder')['count']);
         $this->assertTrue($tables->firstWhere('name', '_mealboard_settings')['system']);

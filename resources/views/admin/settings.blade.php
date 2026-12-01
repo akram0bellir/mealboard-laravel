@@ -22,11 +22,20 @@
   </x-admin.section>
 
   <x-admin.section tone="cream">
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <div class="flex flex-col gap-6">
+    <nav aria-label="{{ t('Settings sections') }}" class="mb-8 flex flex-wrap gap-2">
+      @foreach ([['g-money', 'Money'], ['g-people', 'Departments'], ['g-booking', 'Booking rules'], ['g-mail', 'E-mail & reports'], ['g-managers', 'Managers']] as [$anchor, $label])
+        @if ($full || in_array($anchor, ['g-money', 'g-people'], true))
+          <a href="#{{ $anchor }}" class="rounded-full bg-page px-4 py-2 text-[14px] font-medium text-ink transition hover:bg-ink hover:text-page">{{ t($label) }}</a>
+        @endif
+      @endforeach
+    </nav>
 
+    <div class="flex flex-col gap-12">
+      <section id="g-money" class="scroll-mt-6 flex flex-col gap-4" aria-labelledby="g-money-h">
+        <div class="px-1"><h2 id="g-money-h" class="text-[22px] font-medium tracking-[-0.01em]">{{ t('Money') }}</h2><p class="mt-1 text-[14px] text-mute">{{ t('Meal prices, VAT and invoice details.') }}</p></div>
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         {{-- ---------------------------------------------------------------- Prices --}}
-        <x-admin.card tone="page" id="prices" class="scroll-mt-6">
+        <x-admin.card tone="page" id="prices" class="scroll-mt-6 {{ $full ? '' : 'xl:col-span-2' }}">
           <form method="POST" action="/settings/prices" class="flex flex-col gap-5">
             @csrf
             <div>
@@ -53,7 +62,7 @@
             <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save prices') }}</x-admin.btn>{!! $note('prices') !!}</div>
           </form>
         </x-admin.card>
-
+        @if ($full)
         {{-- ---------------------------------------------------------------- Invoice details --}}
         <x-admin.card tone="page" id="invoice" class="scroll-mt-6">
           <form method="POST" action="/settings/invoice" class="flex flex-col gap-5">
@@ -75,7 +84,110 @@
             <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save invoice details') }}</x-admin.btn>{!! $note('invoice') !!}</div>
           </form>
         </x-admin.card>
+        @endif
+        </div>
+      </section>
 
+      <section id="g-people" class="scroll-mt-6 flex flex-col gap-4" aria-labelledby="g-people-h">
+        <div class="px-1"><h2 id="g-people-h" class="text-[22px] font-medium tracking-[-0.01em]">{{ t('Departments') }}</h2><p class="mt-1 text-[14px] text-mute">{{ t('The department list, and which meals each department can book.') }}</p></div>
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+        {{-- ---------------------------------------------------------------- Department list --}}
+        <x-admin.card tone="page" id="department-list" class="scroll-mt-6">
+          <div class="flex flex-col gap-5">
+            <div>
+              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-list class="size-5" aria-hidden="true" />{{ t('Departments') }}</h2>
+              <p class="mt-1 text-[14px] text-mute">{{ t('The list people are picked from on the Users page. Add as many as you need; a user keeps the department name as text.') }}</p>
+            </div>
+            <form method="POST" action="/settings/departments/add" class="flex flex-wrap items-end gap-3">
+              @csrf
+              <div class="w-72 max-w-full"><x-admin.field :label="t('New department')" for="dep-new"><x-admin.input id="dep-new" name="name" maxlength="100" required placeholder="{{ t('e.g. Maintenance') }}" /></x-admin.field></div>
+              <x-admin.btn type="submit" variant="dark">{{ t('Add department') }}</x-admin.btn>
+            </form>
+            <ul class="flex flex-wrap gap-2">
+              @foreach ($departments as $d)
+                @php $dr = $deptRows->get($d); $n = (int) ($deptCounts[$d] ?? 0); @endphp
+                <li class="flex items-center gap-2 rounded-full bg-cream py-1 ps-4 pe-1 text-[14px]">
+                  <span class="font-medium">{{ $d }}</span><span class="text-mute tabular-nums">{{ $n }}</span>
+                  <form method="POST" action="/settings/departments/{{ $dr->id }}/delete">
+                    @csrf
+                    <button type="submit" @disabled($n > 0) title="{{ $n > 0 ? t('Move its people first') : t('Remove') }}" aria-label="{{ t('Remove {0}', [0 => $d]) }}" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-cream-deep disabled:pointer-events-none disabled:opacity-30"><x-lucide-x class="size-4" /></button>
+                  </form>
+                </li>
+              @endforeach
+            </ul>
+            {!! $note('department-list') !!}
+          </div>
+        </x-admin.card>
+        {{-- ---------------------------------------------------------------- Department rules --}}
+        <x-admin.card tone="page" id="departments" class="scroll-mt-6">
+          <form method="POST" action="/settings/departments" class="flex flex-col gap-5">
+            @csrf<input type="hidden" name="card" value="departments">
+            <div>
+              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-building-2 class="size-5" aria-hidden="true" />{{ t('Department rules') }}</h2>
+              <p class="mt-1 text-[14px] text-mute">{{ t('Meals a new person from each department can book. Admins can still change them for someone special.') }}</p>
+            </div>
+            <table class="w-full text-start text-[15px]">
+              <thead class="text-[12px] text-mute"><tr><th class="py-2 text-start font-medium">{{ t('Department') }}</th>@foreach ($meals as $m)<th class="py-2 text-center font-medium">{{ t(ucfirst($m)) }}</th>@endforeach</tr></thead>
+              <tbody>
+                @foreach ($departments as $d)
+                  @php $row = $deptRows->get($d); $on = ['breakfast' => $row ? (int) $row->breakefast === 1 : false, 'lunch' => $row ? (int) $row->lunch === 1 : true, 'dinner' => $row ? (int) $row->dinner === 1 : false]; @endphp
+                  <tr class="border-t border-ink/10">
+                    <td class="py-3 font-medium">{{ $d }}</td>
+                    @foreach ($meals as $m)
+                      <td class="py-3 text-center"><span class="inline-flex justify-center"><x-admin.check id="dr-{{ $row->id }}-{{ $m }}" name="meals[{{ $row->id }}][{{ $m }}]" :checked="$on[$m]" :label="t('Department {0} can book {1}', [0 => $d, 1 => mb_strtolower(t(ucfirst($m)))])" /></span></td>
+                    @endforeach
+                    <td class="py-3 text-end">
+                      <x-admin.btn type="submit" variant="ghost" formaction="/settings/departments/{{ $row->id }}/apply"
+                                   onclick="return confirm(@js(t('Give these meals to everyone already in {0}?', [0 => $d])))">{{ t('Apply to all users') }}</x-admin.btn>
+                    </td>
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+            <p class="text-[13px] text-mute">{{ t('"Apply to all users" saves the ticks on that row and sets the same meals for every person already in the department.') }}</p>
+            <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save department rules') }}</x-admin.btn>{!! $note('departments') !!}</div>
+          </form>
+        </x-admin.card>
+        </div>
+      </section>
+
+      @if ($full)
+      <section id="g-booking" class="scroll-mt-6 flex flex-col gap-4" aria-labelledby="g-booking-h">
+        <div class="px-1"><h2 id="g-booking-h" class="text-[22px] font-medium tracking-[-0.01em]">{{ t('Booking rules') }}</h2><p class="mt-1 text-[14px] text-mute">{{ t('No-show rules, and the meal times each group eats at.') }}</p></div>
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+        {{-- ---------------------------------------------------------------- No-show rules --}}
+        <x-admin.card tone="page" id="rules" class="scroll-mt-6">
+          <form method="POST" action="/settings/rules" class="group/rules flex flex-col gap-5">
+            @csrf
+            <div>
+              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-settings-2 class="size-5" aria-hidden="true" />{{ t('No-show rules') }}</h2>
+              <p class="mt-1 text-[14px] text-mute">{{ t('Now: {0} no-shows within {1} days of the first one pause booking until the period ends. Booking closes at {2}.', [0 => $rules->maxNoShow, 1 => $rules->periodDays, 2 => $rules->deadlineLabel()]) }}</p>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <x-admin.field :label="t('No-shows allowed')" for="r-max" :hint="t('Booking pauses when someone reaches this number.')"><x-admin.input id="r-max" type="number" min="1" step="1" name="maxNoShow" value="{{ $rules->maxNoShow }}" /></x-admin.field>
+              <x-admin.field :label="t('Period (days)')" for="r-period" :hint="t('Counted from the first no-show; then everything resets.')"><x-admin.input id="r-period" type="number" min="1" step="1" name="periodDays" value="{{ $rules->periodDays }}" /></x-admin.field>
+              <x-admin.field :label="t('Deadline hour (0–23)')" for="r-hour" :hint="t('Booking and cancelling close at this hour…')"><x-admin.input id="r-hour" type="number" min="0" max="23" step="1" name="deadlineHour" value="{{ $rules->deadlineHour }}" /></x-admin.field>
+              <x-admin.field :label="t('Days before the meal')" for="r-before" :hint="t('…this many days before. 1 = the day before.')"><x-admin.input id="r-before" type="number" min="0" step="1" name="deadlineDaysBefore" value="{{ $rules->deadlineDaysBefore }}" /></x-admin.field>
+              <x-admin.field :label="t('Sandwich deadline hour (0-23)')" for="r-sand" :hint="t('Sandwich orders close at this hour on the selected day.')"><x-admin.input id="r-sand" type="number" min="0" max="23" step="1" name="sandwichDeadlineHour" value="{{ $rules->sandwichDeadlineHour }}" /></x-admin.field>
+            </div>
+            <label class="flex cursor-pointer items-start gap-3 px-1 text-[15px]">
+              <input type="checkbox" name="lateCancelCounts" value="1" class="mt-0.5 size-5 cursor-pointer accent-ink" @checked($rules->lateCancelCounts)>
+              <span>{{ t('Allow late cancellations, counted as a no-show') }}<span class="block text-[13px] text-mute">{{ t("Off: the day locks at the deadline and can't be cancelled.") }}</span></span>
+            </label>
+            <div class="flex flex-col gap-3 px-1 text-[15px]">
+              <label class="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" name="autoNoShow" value="1" class="mt-0.5 size-5 cursor-pointer accent-ink" @checked($autoOn)>
+                <span>{{ t('Mark no-shows automatically') }}<span class="block text-[13px] text-mute">{{ t('When a meal ends — the end of its last meal-time group, or when the last door closes if a door stays open longer — every booking of it nobody was served for at a door counts as a missed meal (one strike each). It waits until every door has sent what it served, so nobody who ate is marked. Only switch it on once every meal is scanned at a door.') }}</span></span>
+              </label>
+              <div class="hidden flex-wrap items-center gap-2 ps-8 group-has-[[name=autoNoShow]:checked]/rules:flex">
+                <span class="text-[13px] font-medium">{{ t('Starting from') }}</span>
+                <x-admin.input type="date" name="autoDay" value="{{ $autoDay }}" aria-label="{{ t('Starting from') }}" class="!h-10 !w-auto" />
+                <div class="w-36"><x-admin.select name="autoMeal" aria-label="{{ t('Meal') }}" class="!h-10">@foreach ($meals as $m)<option value="{{ $m }}" @selected($autoMeal === $m)>{{ t(ucfirst($m)) }}</option>@endforeach</x-admin.select></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save rules') }}</x-admin.btn>{!! $note('rules') !!}</div>
+          </form>
+        </x-admin.card>
         {{-- ---------------------------------------------------------------- Meal times + Ramadan --}}
         <x-admin.card tone="page" id="times" class="scroll-mt-6">
           <div class="flex flex-col gap-6">
@@ -172,102 +284,12 @@
             </form>
           </div>
         </x-admin.card>
-      </div>
+        </div>
+      </section>
 
-      <div class="flex flex-col gap-6">
-        {{-- ---------------------------------------------------------------- No-show rules --}}
-        <x-admin.card tone="page" id="rules" class="scroll-mt-6">
-          <form method="POST" action="/settings/rules" class="group/rules flex flex-col gap-5">
-            @csrf
-            <div>
-              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-settings-2 class="size-5" aria-hidden="true" />{{ t('No-show rules') }}</h2>
-              <p class="mt-1 text-[14px] text-mute">{{ t('Now: {0} no-shows within {1} days of the first one pause booking until the period ends. Booking closes at {2}.', [0 => $rules->maxNoShow, 1 => $rules->periodDays, 2 => $rules->deadlineLabel()]) }}</p>
-            </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <x-admin.field :label="t('No-shows allowed')" for="r-max" :hint="t('Booking pauses when someone reaches this number.')"><x-admin.input id="r-max" type="number" min="1" step="1" name="maxNoShow" value="{{ $rules->maxNoShow }}" /></x-admin.field>
-              <x-admin.field :label="t('Period (days)')" for="r-period" :hint="t('Counted from the first no-show; then everything resets.')"><x-admin.input id="r-period" type="number" min="1" step="1" name="periodDays" value="{{ $rules->periodDays }}" /></x-admin.field>
-              <x-admin.field :label="t('Deadline hour (0–23)')" for="r-hour" :hint="t('Booking and cancelling close at this hour…')"><x-admin.input id="r-hour" type="number" min="0" max="23" step="1" name="deadlineHour" value="{{ $rules->deadlineHour }}" /></x-admin.field>
-              <x-admin.field :label="t('Days before the meal')" for="r-before" :hint="t('…this many days before. 1 = the day before.')"><x-admin.input id="r-before" type="number" min="0" step="1" name="deadlineDaysBefore" value="{{ $rules->deadlineDaysBefore }}" /></x-admin.field>
-              <x-admin.field :label="t('Sandwich deadline hour (0-23)')" for="r-sand" :hint="t('Sandwich orders close at this hour on the selected day.')"><x-admin.input id="r-sand" type="number" min="0" max="23" step="1" name="sandwichDeadlineHour" value="{{ $rules->sandwichDeadlineHour }}" /></x-admin.field>
-            </div>
-            <label class="flex cursor-pointer items-start gap-3 px-1 text-[15px]">
-              <input type="checkbox" name="lateCancelCounts" value="1" class="mt-0.5 size-5 cursor-pointer accent-ink" @checked($rules->lateCancelCounts)>
-              <span>{{ t('Allow late cancellations, counted as a no-show') }}<span class="block text-[13px] text-mute">{{ t("Off: the day locks at the deadline and can't be cancelled.") }}</span></span>
-            </label>
-            <div class="flex flex-col gap-3 px-1 text-[15px]">
-              <label class="flex cursor-pointer items-start gap-3">
-                <input type="checkbox" name="autoNoShow" value="1" class="mt-0.5 size-5 cursor-pointer accent-ink" @checked($autoOn)>
-                <span>{{ t('Mark no-shows automatically') }}<span class="block text-[13px] text-mute">{{ t('When a meal ends — the end of its last meal-time group, or when the last door closes if a door stays open longer — every booking of it nobody was served for at a door counts as a missed meal (one strike each). It waits until every door has sent what it served, so nobody who ate is marked. Only switch it on once every meal is scanned at a door.') }}</span></span>
-              </label>
-              <div class="hidden flex-wrap items-center gap-2 ps-8 group-has-[[name=autoNoShow]:checked]/rules:flex">
-                <span class="text-[13px] font-medium">{{ t('Starting from') }}</span>
-                <x-admin.input type="date" name="autoDay" value="{{ $autoDay }}" aria-label="{{ t('Starting from') }}" class="!h-10 !w-auto" />
-                <div class="w-36"><x-admin.select name="autoMeal" aria-label="{{ t('Meal') }}" class="!h-10">@foreach ($meals as $m)<option value="{{ $m }}" @selected($autoMeal === $m)>{{ t(ucfirst($m)) }}</option>@endforeach</x-admin.select></div>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save rules') }}</x-admin.btn>{!! $note('rules') !!}</div>
-          </form>
-        </x-admin.card>
-
-        {{-- ---------------------------------------------------------------- Department list --}}
-        <x-admin.card tone="page" id="department-list" class="scroll-mt-6">
-          <div class="flex flex-col gap-5">
-            <div>
-              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-list class="size-5" aria-hidden="true" />{{ t('Departments') }}</h2>
-              <p class="mt-1 text-[14px] text-mute">{{ t('The list people are picked from on the Users page. Add as many as you need; a user keeps the department name as text.') }}</p>
-            </div>
-            <form method="POST" action="/settings/departments/add" class="flex flex-wrap items-end gap-3">
-              @csrf
-              <div class="w-72 max-w-full"><x-admin.field :label="t('New department')" for="dep-new"><x-admin.input id="dep-new" name="name" maxlength="100" required placeholder="{{ t('e.g. Maintenance') }}" /></x-admin.field></div>
-              <x-admin.btn type="submit" variant="dark">{{ t('Add department') }}</x-admin.btn>
-            </form>
-            <ul class="flex flex-wrap gap-2">
-              @foreach ($departments as $d)
-                @php $dr = $deptRows->get($d); $n = (int) ($deptCounts[$d] ?? 0); @endphp
-                <li class="flex items-center gap-2 rounded-full bg-cream py-1 ps-4 pe-1 text-[14px]">
-                  <span class="font-medium">{{ $d }}</span><span class="text-mute tabular-nums">{{ $n }}</span>
-                  <form method="POST" action="/settings/departments/{{ $dr->id }}/delete">
-                    @csrf
-                    <button type="submit" @disabled($n > 0) title="{{ $n > 0 ? t('Move its people first') : t('Remove') }}" aria-label="{{ t('Remove {0}', [0 => $d]) }}" class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-cream-deep disabled:pointer-events-none disabled:opacity-30"><x-lucide-x class="size-4" /></button>
-                  </form>
-                </li>
-              @endforeach
-            </ul>
-            {!! $note('department-list') !!}
-          </div>
-        </x-admin.card>
-
-        {{-- ---------------------------------------------------------------- Department rules --}}
-        <x-admin.card tone="page" id="departments" class="scroll-mt-6">
-          <form method="POST" action="/settings/departments" class="flex flex-col gap-5">
-            @csrf<input type="hidden" name="card" value="departments">
-            <div>
-              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-building-2 class="size-5" aria-hidden="true" />{{ t('Department rules') }}</h2>
-              <p class="mt-1 text-[14px] text-mute">{{ t('Meals a new person from each department can book. Admins can still change them for someone special.') }}</p>
-            </div>
-            <table class="w-full text-start text-[15px]">
-              <thead class="text-[12px] text-mute"><tr><th class="py-2 text-start font-medium">{{ t('Department') }}</th>@foreach ($meals as $m)<th class="py-2 text-center font-medium">{{ t(ucfirst($m)) }}</th>@endforeach</tr></thead>
-              <tbody>
-                @foreach ($departments as $d)
-                  @php $row = $deptRows->get($d); $on = ['breakfast' => $row ? (int) $row->breakefast === 1 : false, 'lunch' => $row ? (int) $row->lunch === 1 : true, 'dinner' => $row ? (int) $row->dinner === 1 : false]; @endphp
-                  <tr class="border-t border-ink/10">
-                    <td class="py-3 font-medium">{{ $d }}</td>
-                    @foreach ($meals as $m)
-                      <td class="py-3 text-center"><span class="inline-flex justify-center"><x-admin.check id="dr-{{ $row->id }}-{{ $m }}" name="meals[{{ $row->id }}][{{ $m }}]" :checked="$on[$m]" :label="t('Department {0} can book {1}', [0 => $d, 1 => mb_strtolower(t(ucfirst($m)))])" /></span></td>
-                    @endforeach
-                    <td class="py-3 text-end">
-                      <x-admin.btn type="submit" variant="ghost" formaction="/settings/departments/{{ $row->id }}/apply"
-                                   onclick="return confirm(@js(t('Give these meals to everyone already in {0}?', [0 => $d])))">{{ t('Apply to all users') }}</x-admin.btn>
-                    </td>
-                  </tr>
-                @endforeach
-              </tbody>
-            </table>
-            <p class="text-[13px] text-mute">{{ t('"Apply to all users" saves the ticks on that row and sets the same meals for every person already in the department.') }}</p>
-            <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save department rules') }}</x-admin.btn>{!! $note('departments') !!}</div>
-          </form>
-        </x-admin.card>
-
+      <section id="g-mail" class="scroll-mt-6 flex flex-col gap-4" aria-labelledby="g-mail-h">
+        <div class="px-1"><h2 id="g-mail-h" class="text-[22px] font-medium tracking-[-0.01em]">{{ t('E-mail & reports') }}</h2><p class="mt-1 text-[14px] text-mute">{{ t('Outgoing e-mail and the daily order list.') }}</p></div>
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         {{-- ---------------------------------------------------------------- SMTP --}}
         <x-admin.card tone="page" id="smtp" class="scroll-mt-6">
           <form method="POST" action="/settings/smtp" class="flex flex-col gap-5">
@@ -287,7 +309,6 @@
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2">{!! $note('smtp') !!}<x-admin.btn type="submit" variant="dark">{{ t('Save SMTP settings') }}</x-admin.btn></div>
           </form>
         </x-admin.card>
-
         {{-- ---------------------------------------------------------------- Daily order list --}}
         <x-admin.card tone="page" id="daily" class="scroll-mt-6">
           <form method="POST" action="/settings/daily" class="group/daily flex flex-col gap-5">
@@ -317,8 +338,12 @@
             <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save list') }}</x-admin.btn>{!! $note('daily') !!}</div>
           </form>
         </x-admin.card>
-      </div>
+        </div>
+      </section>
 
+      <section id="g-managers" class="scroll-mt-6 flex flex-col gap-4" aria-labelledby="g-managers-h">
+        <div class="px-1"><h2 id="g-managers-h" class="text-[22px] font-medium tracking-[-0.01em]">{{ t('Managers') }}</h2><p class="mt-1 text-[14px] text-mute">{{ t('Meals for managers.') }}</p></div>
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-1">
       {{-- ---------------------------------------------------------------- Manager meals --}}
       <x-admin.card tone="page" id="managers" class="scroll-mt-6 xl:col-span-2">
         <div class="flex flex-col gap-6">
@@ -378,6 +403,10 @@
           </div>
         </div>
       </x-admin.card>
+        </div>
+      </section>
+
+      @endif
     </div>
   </x-admin.section>
 </x-layouts.admin>
