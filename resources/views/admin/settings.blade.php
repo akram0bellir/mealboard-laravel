@@ -338,6 +338,34 @@
             <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save list') }}</x-admin.btn>{!! $note('daily') !!}</div>
           </form>
         </x-admin.card>
+        {{-- ---------------------------------------------------------------- Seat pool --}}
+        <x-admin.card tone="page" id="seatpool" class="scroll-mt-6">
+          <form method="POST" action="/settings/seat-pool" class="flex flex-col gap-5">
+            @csrf
+            <div>
+              <h2 class="flex items-center gap-2 text-2xl font-medium tracking-[-0.01em]"><x-lucide-armchair class="size-5" aria-hidden="true" />{{ t('Seat pool') }}</h2>
+              <p class="mt-1 text-[14px] text-mute">{{ t('After the booking deadline ({0}) the order is final. Someone who booked can still open their seat, and someone who did not book can ask for one. At the closing hour the first seat opened goes to the first person who asked.', [0 => $rules->deadlineLabel()]) }}</p>
+            </div>
+            <label class="flex cursor-pointer items-start gap-3 px-1 text-[15px]">
+              <input type="checkbox" name="on" value="1" class="mt-0.5 size-5 cursor-pointer accent-ink" @checked($seatPool['on'])>
+              <span>{{ t('Turn the seat pool on') }}<span class="block text-[13px] text-mute">{{ t('When it is on, the "Cancel late" button is hidden: an open seat replaces it.') }}</span></span>
+            </label>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <x-admin.field :label="t('Closing hour (0–23)')" for="sp-close" :hint="t('On the meal day. The seats are given out at this hour.')"><x-admin.input id="sp-close" type="number" min="0" max="23" step="1" name="closeHour" value="{{ $seatPool['closeHour'] }}" /></x-admin.field>
+              <x-admin.field :label="t('Updated list at (0–23)')" for="sp-list" :hint="t('The order list is sent once more at this hour, only if seats changed hands. It goes to the receivers of the daily order list.')"><x-admin.input id="sp-list" type="number" min="0" max="23" step="1" name="listHour" value="{{ $seatPool['listHour'] }}" /></x-admin.field>
+            </div>
+            <fieldset class="flex flex-col gap-2 px-1">
+              <legend class="text-[15px] font-medium">{{ t('Only for these departments') }}</legend>
+              <p class="text-[13px] text-mute">{{ t('Tick none to open it for everyone. Tick one or more to try it with them first.') }}</p>
+              <div class="flex flex-wrap gap-x-5 gap-y-2">
+                @foreach ($departments as $dept)
+                  <label class="flex cursor-pointer items-center gap-2 text-[14px]"><input type="checkbox" name="departments[]" value="{{ $dept }}" class="size-4 cursor-pointer accent-ink" @checked(in_array($dept, $seatPool['departments'], true))>{{ $dept }}</label>
+                @endforeach
+              </div>
+            </fieldset>
+            <div class="flex flex-wrap items-center gap-4"><x-admin.btn type="submit" variant="dark">{{ t('Save seat pool') }}</x-admin.btn>{!! $note('seatpool') !!}</div>
+          </form>
+        </x-admin.card>
         </div>
       </section>
 

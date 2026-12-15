@@ -40,7 +40,7 @@
                 $label = $rules->mealLabel($meal);
                 $interactive = $open && ($booked || ($dish && !$card['outOfAccess'] && !$card['full']));
                 $description = !$dish ? t('{meal} not served', ['meal' => $label]) : ($dish['description'] ?: $dish['name']);
-                $lateCancel = $booked && $status === 'locked' && $rules->lateCancelCounts;
+                $lateCancel = $booked && $status === 'locked' && $rules->lateCancelCounts && !$card['seat']['on'];
               @endphp
               <li class="flex flex-col gap-2 {{ !$loop->first ? 'border-t border-ink/10 pt-3' : '' }}">
                 <p dir="auto" class="text-[15px] text-start {{ $dish ? 'text-ink' : 'text-muted-light' }}">

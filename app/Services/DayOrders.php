@@ -62,18 +62,21 @@ class DayOrders
     }
 
     /** Sends the day's list. @throws RuntimeException when the mail server refuses */
-    public static function send(string $day, array $recipients): array
+    public static function send(string $day, array $recipients, int $swaps = 0): array
     {
         [$lines, $totals] = self::data($day);
         $long = Days::fromKey($day)->locale('en')->translatedFormat('l j F Y');
-        $text = sprintf(
+        $intro = $swaps > 0
+            ? sprintf("UPDATED LIST. %d seat(s) changed hands after the first list. The number of meals is the same; some names are different. This list replaces the earlier one.\n\n", $swaps)
+            : '';
+        $text = $intro . sprintf(
             "Orders for %s\n\n%d people booked\nBreakfast: %d\nLunch: %d\nDinner: %d\n\n"
             . "The attached file lists every booking of that day, one line per person, sorted by department and name.\n"
             . "In the three meal columns: empty = not booked, yes = booked, served = served at the door, missed = marked as missed.\n"
             . "\n--\nMealboard\n",
             $long, count($lines), $totals['breakfast'], $totals['lunch'], $totals['dinner']
         );
-        Mailer::send($recipients, 'Orders for ' . $long, $text, ['filename' => "orders-{$day}.csv", 'content' => self::csv($day, $lines), 'mime' => 'text/csv']);
+        Mailer::send($recipients, ($swaps > 0 ? 'UPDATED orders for ' : 'Orders for ') . $long, $text,['filename' => "orders-{$day}.csv", 'content' => self::csv($day, $lines), 'mime' => 'text/csv']);
         return ['recipients' => $recipients, 'bookings' => count($lines), 'totals' => $totals];
     }
 

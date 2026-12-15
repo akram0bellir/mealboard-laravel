@@ -36,6 +36,13 @@ class Cron
         }
 
         try {
+            $out['seatPool'] = SeatPool::runCron();
+        } catch (\Throwable $e) {
+            $out['seatPool'] = ['status' => 'error'];
+            $errors[] = 'Seat pool: ' . $e->getMessage();
+        }
+
+        try {
             if (Mailer::isOn()) {
                 $out['dailyList'] = DayOrders::runDaily();
             }

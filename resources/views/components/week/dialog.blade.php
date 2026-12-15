@@ -1,10 +1,11 @@
 @props(['dialog'])
-{{-- The booking dialog, drawn by the server: the same markup as the React dialog. Closing = back to /week. --}}
+{{-- The booking dialog, drawn by the server: the same markup as the React dialog. Closing = back to the page ($back). --}}
 @php
     $kind = $dialog['kind'];
     $success = ($dialog['tone'] ?? '') === 'success';
+    $back = $dialog['back'] ?? '/week';
 @endphp
-<a href="/week" aria-label="{{ t('Close') }}" class="fixed inset-0 z-40 bg-ink/50 backdrop-blur-sm"></a>
+<a href="{{ $back }}" aria-label="{{ t('Close') }}" class="fixed inset-0 z-40 bg-ink/50 backdrop-blur-sm"></a>
 <div role="dialog" aria-modal="true" aria-labelledby="dialog-title"
      class="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-32px)] w-[calc(100%-24px)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-section bg-page p-6 text-ink sm:p-10">
   @if ($kind === 'outcome')
@@ -21,13 +22,13 @@
       @if (!empty($dialog['done']) || !empty($dialog['skipped']))
         <x-week.day-lists :done="$dialog['done'] ?? []" :skipped="$dialog['skipped'] ?? []" :label="$dialog['doneLabel'] ?? t('Done')" />
       @endif
-      <a href="/week" class="flex h-14 items-center justify-center rounded-full bg-lime px-7 text-[15px] font-medium text-ink transition-transform duration-200 hover:scale-[1.02]">{{ t('Done') }}</a>
+      <a href="{{ $back }}" class="flex h-14 items-center justify-center rounded-full bg-lime px-7 text-[15px] font-medium text-ink transition-transform duration-200 hover:scale-[1.02]">{{ t('Done') }}</a>
     </div>
   @else
     <div class="flex flex-col gap-6">
       <div class="flex items-start justify-between gap-4">
         <h2 id="dialog-title" class="text-2xl font-medium tracking-[-0.01em]">{{ $dialog['title'] }}</h2>
-        <a href="/week" aria-label="{{ t('Close') }}" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-cream transition-colors duration-200 hover:bg-cream-deep">
+        <a href="{{ $back }}" aria-label="{{ t('Close') }}" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-cream transition-colors duration-200 hover:bg-cream-deep">
           <x-lucide-x class="size-4" />
         </a>
       </div>
@@ -47,7 +48,7 @@
           @endforeach
           <button type="submit" class="h-14 flex-1 rounded-full px-7 text-[15px] font-medium transition-transform duration-200 hover:scale-[1.02] {{ $dialog['danger'] ? 'bg-danger text-page' : 'bg-lime text-ink' }}">{{ $dialog['confirm'] }}</button>
         </form>
-        <a href="/week" class="flex h-14 flex-1 items-center justify-center rounded-full bg-cream px-7 text-[15px] font-medium transition-colors duration-200 hover:bg-cream-deep">{{ t('Keep as is') }}</a>
+        <a href="{{ $back }}" class="flex h-14 flex-1 items-center justify-center rounded-full bg-cream px-7 text-[15px] font-medium transition-colors duration-200 hover:bg-cream-deep">{{ t('Keep as is') }}</a>
       </div>
     </div>
   @endif

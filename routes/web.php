@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DinerController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\LangController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SeatsController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\WeekController;
 use Illuminate\Support\Facades\Route;
@@ -47,6 +49,16 @@ Route::middleware('auth')->controller(WeekController::class)->group(function () 
     Route::get('/week/cancel/{date}', 'cancelDialog')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
     Route::post('/week/cancel/{date}', 'cancel')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
 });
+
+// The seat pool: its own page, one day at a time.
+Route::middleware('auth')->controller(SeatsController::class)->group(function () {
+    Route::get('/seats', 'show');
+    Route::get('/seats/{act}', 'dialog')->where('act', 'offer|request|withdraw');
+    Route::post('/seats/{act}', 'act')->where('act', 'offer|request|withdraw');
+});
+
+// "I agree" on an announcement popup: every signed-in account.
+Route::post('/announcements/agree', [AnnouncementController::class, 'agree'])->middleware('auth');
 
 // Employee pages.
 Route::middleware(['auth', 'side:employee'])->group(function () {
@@ -109,6 +121,7 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::post('/settings/departments/{id}/delete', [SettingsController::class, 'deleteDepartment']);
     Route::post('/settings/smtp', [SettingsController::class, 'smtp']);
     Route::post('/settings/daily', [SettingsController::class, 'daily']);
+    Route::post('/settings/seat-pool', [SettingsController::class, 'seatPool']);
     Route::post('/settings/managers/weekly', [SettingsController::class, 'managerWeekly']);
     Route::post('/settings/managers/day', [SettingsController::class, 'managerDay']);
     Route::post('/settings/managers/day/{id}/delete', [SettingsController::class, 'managerDayDelete']);
@@ -139,6 +152,7 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::get('/users', [UserController::class, 'index']);
     Route::post('/users', [UserController::class, 'store']);
     Route::post('/users/import', [UserController::class, 'import']);
+    Route::post('/users/cards', [UserController::class, 'cards']);
     Route::post('/users/bulk', [UserController::class, 'bulk']);
     Route::post('/users/{id}', [UserController::class, 'update']);
     Route::post('/users/{id}/strike', [UserController::class, 'strike']);
@@ -152,6 +166,9 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::post('/reports/{id}/read', [AdminReportController::class, 'mark']);
     Route::post('/reports/{id}/reply', [AdminReportController::class, 'reply']);
 
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
+    Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::post('/announcements/{id}/stop', [AnnouncementController::class, 'stop']);
     Route::get('/admain_notifications', [NotifyController::class, 'index']);
     Route::post('/admain_notifications', [NotifyController::class, 'send']);
 });

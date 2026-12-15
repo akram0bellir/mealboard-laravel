@@ -8,6 +8,7 @@ use App\Services\Departments;
 use App\Services\ManagerMeals;
 use App\Services\MealTimes;
 use App\Services\Notifier;
+use App\Services\SeatPool;
 use App\Services\Settings;
 use App\Support\Days;
 use App\Support\Ids;
@@ -76,6 +77,7 @@ class SettingsController extends Controller
             'openLunch' => $rules->ramadan ? $this->openLunch()->count() : 0,
             'smtp' => $smtp,
             'daily' => $daily,
+            'seatPool' => SeatPool::settings(),
             'managers' => $managers,
             'today' => Days::today(),
             'status' => session('settings_status'),
@@ -364,6 +366,23 @@ class SettingsController extends Controller
             ? sprintf('Saved. Every day at %02d:00 the list for %s goes to %d address(es).', $hour, $day === 'tomorrow' ? 'the next day' : 'that day', count($addresses))
             : 'Saved.';
         return $this->back('daily', $text);
+    }
+
+    public function seatPool(Request $request): RedirectResponse
+    {
+        $this->superOnly($request);
+        $close = $request->input('closeHour');
+        $list = $request->input('listHour');
+        foreach ([$close, $list] as $h) {
+            if (!is_numeric($h) || (int) $h != (float) $h || (int) $h < 0 || (int) $h > 23) {
+                return $this->back('seatpool', 'The hours must be between 0 and 23.', false);
+            }
+        }
+        $departments = array_values(array_intersect(Departments::names(), array_map('strval', (array) $request->input('departments', []))));
+        Settings::put('seat_pool', ['on' => $request->boolean('on'), 'closeHour' => (int) $close, 'listHour' => (int) $list, 'departments' => $departments]);
+        return $this->back('seatpool', $request->boolean('on')
+            ? sprintf('Saved. The pool is open from the booking deadline until %02d:00; the updated list goes out at %02d:00. %s', (int) $close, max((int) $close, (int) $list), $departments ? 'Only for: ' . implode(', ', $departments) . '.' : 'For everyone.')
+            : 'Saved. The seat pool is off.');
     }
 
     public function managerWeekly(Request $request): RedirectResponse

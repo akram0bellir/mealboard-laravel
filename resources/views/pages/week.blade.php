@@ -31,6 +31,12 @@
                   {{ t('Booking is paused until {date} after too many no-shows.', ['date' => \App\Support\Days::format($blockedUntil, true)]) }}
                 </p>
               @endif
+              @if (!empty($seatDay))
+                <a href="/seats" class="flex w-fit items-center gap-2 rounded-full bg-lime px-5 py-2.5 text-[15px] font-medium text-ink transition-transform duration-200 hover:scale-[1.02]">
+                  <x-lucide-armchair class="size-4" aria-hidden="true" />
+                  {{ t('Seat pool open for {date} · go to Seats', ['date' => \App\Support\Days::format($seatDay, true)]) }}
+                </a>
+              @endif
               @if ($rules->ramadan)
                 <p class="w-fit rounded-full bg-ink-3 px-5 py-2.5 text-[15px] font-medium">
                   {{ t('Ramadan Kareem · lunch is closed — book suhoor or iftar.') }}

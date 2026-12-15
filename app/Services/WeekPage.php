@@ -23,6 +23,11 @@ class WeekPage
         // While paused for no-shows, days before blocked_until can't be booked.
         $blockedUntil = $standing['blocked_until'] > Days::today() ? $standing['blocked_until'] : '';
 
+        // The seat pool has its own page (/seats); here it only hides "Cancel late" and shows a link.
+        $pool = SeatPool::settings();
+        $poolOn = $pool['on'] && SeatPool::allowed($user, $pool); // a pilot: only the chosen departments
+        $seatDay = $poolOn ? SeatPool::openDay($rules, $now, $pool) : null;
+
         $cards = [];
         foreach ($days as $day) {
             $key = Days::key($day);
@@ -37,6 +42,7 @@ class WeekPage
                 'outOfAccess' => $blockedUntil !== '' && $key < $blockedUntil,
                 'full' => $plan['max'] > 1 && count($booked) >= $plan['max'],
                 'hint' => $rules->deadlineHint($day, $now),
+                'seat' => ['on' => $poolOn],
             ];
         }
 
@@ -46,6 +52,7 @@ class WeekPage
             'plan' => $plan,
             'single' => $plan['max'] === 1,
             'cards' => $cards,
+            'seatDay' => $seatDay,
             'blockedUntil' => $blockedUntil,
             'mealTimes' => $mealTimes,
             'bookedCount' => count(array_filter($cards, fn ($c) => $c['booked'] !== [])),

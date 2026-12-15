@@ -12,6 +12,9 @@
       <x-slot:title>{{ t('Everyone who can') }} <span class="text-lime">{{ t('book') }}</span></x-slot:title>
       <x-admin.btn href="/users?new=1" size="lg"><x-lucide-user-plus />{{ t('Add new user') }}</x-admin.btn>
       <x-admin.btn href="/users?import=1" size="lg" variant="soft-dark"><x-lucide-upload />{{ t('Import list') }}</x-admin.btn>
+      @if ($isSuper)
+        <x-admin.btn href="/users?cards=1" size="lg" variant="soft-dark"><x-lucide-id-card />{{ t('Update card IDs') }}</x-admin.btn>
+      @endif
     </x-admin.heading>
 
     <div class="mt-12 grid grid-cols-2 gap-6 md:grid-cols-4">
@@ -111,15 +114,33 @@
       </details>
     @endif
     @if ($imported)
-      <div role="status" class="mt-6 rounded-card bg-booked p-5 text-[15px] text-booked-ink">
-        <p class="font-medium">{{ t('Imported {count} users.', ['count' => $imported['done']]) }}@if (count($imported['skipped'])) · {{ t('{count} skipped', ['count' => count($imported['skipped'])]) }}@endif</p>
+      @php
+          $failed = !empty($imported['error']) || ((int) ($imported['done'] ?? 0) === 0);
+          $partial = !$failed && count($imported['skipped'] ?? []) > 0;
+          $f = $imported['file'] ?? null;
+          $kb = $f ? ($f['size'] >= 1048576 ? number_format($f['size'] / 1048576, 1) . ' MB' : max(1, round($f['size'] / 1024)) . ' KB') : null;
+      @endphp
+      <div role="{{ $failed ? 'alert' : 'status' }}" class="mt-6 rounded-card p-5 text-[15px] {{ $failed ? 'bg-danger-soft text-danger' : ($partial ? 'bg-cream text-ink' : 'bg-booked text-booked-ink') }}">
+        @if ($f)
+          <p class="text-[13px]">{{ t('File received') }}: <strong>{{ $f['name'] }}</strong> ({{ $kb }})</p>
+        @elseif (!empty($imported['error']))
+          <p class="text-[13px]">✕ {{ t('No file was uploaded.') }}</p>
+        @endif
+        @if (!empty($imported['error']))
+          <p class="mt-1 font-medium">{{ t('Import failed') }}: {{ t($imported['error']) }}</p>
+        @elseif (!empty($imported['cards']))
+          <p class="mt-1 font-medium">{{ $imported['updated'] }} {{ t('card IDs updated') }} · {{ $imported['created'] }} {{ t('new users created') }}@if (count($imported['skipped'])) · {{ t('{count} skipped', ['count' => count($imported['skipped'])]) }}@endif</p>
+        @else
+          <p class="mt-1 font-medium">{{ $failed ? t('Import failed: no users were imported.') : t('Imported {count} users.', ['count' => $imported['done']]) }}@if (count($imported['skipped']) && !$failed) · {{ t('{count} skipped', ['count' => count($imported['skipped'])]) }}@endif</p>
+        @endif
         @if (!empty($imported['newDepartments']))<p class="mt-1 text-[13px]">{{ t('{count} new departments were added to the list.', ['count' => $imported['newDepartments']]) }}</p>@endif
         @if (!empty($imported['fixedUsernames']))<p class="mt-1 text-[13px]">{{ t('{count} usernames had spaces or lost characters removed.', ['count' => $imported['fixedUsernames']]) }}</p>@endif
-        @if (count($imported['skipped']))
+        @if (count($imported['skipped'] ?? []))
           <ul class="mt-2 flex flex-col gap-1 text-[13px]">
             @foreach (array_slice($imported['skipped'], 0, 30) as $s)
               <li>{{ t('Line') }} {{ $s['line'] }}: {{ t($s['reason']) }}</li>
             @endforeach
+            @if (count($imported['skipped']) > 30)<li>… {{ t('and {count} more', ['count' => count($imported['skipped']) - 30]) }}</li>@endif
           </ul>
         @endif
       </div>
@@ -226,17 +247,19 @@
                 $blocked = $s['blocked_until'] !== '' && $s['blocked_until'] > Days::today();
             @endphp
             <tr id="u-{{ $u->id }}" class="group {{ !$active ? 'text-mute' : '' }}">
-              <td class="{{ $cell }} rounded-s-full ps-3">
+              {{-- Fixed width so a long e-mail can't stretch the table: e-mail and @username sit on their own lines and are cut with "…" (hover shows all). --}}
+              <td class="{{ $cell }} w-[290px] max-w-[290px] rounded-s-full ps-3">
                 <div class="flex items-center gap-3">
                   <x-admin.avatar :name="$r['name']" />
-                  <div class="min-w-0">
+                  <div class="min-w-0 flex-1">
                     <p class="flex items-center gap-2 font-medium text-ink">
-                      {{ $r['name'] }}
+                      <span class="truncate" title="{{ $r['name'] }}">{{ $r['name'] }}</span>
                       @if ($r['protected'])
-                        <span class="rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-lime">{{ t($roleLabel[$r['role']]) }}</span>
+                        <span class="shrink-0 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-lime">{{ t($roleLabel[$r['role']]) }}</span>
                       @endif
                     </p>
-                    <p class="truncate text-[13px] text-mute">{{ collect([$u->email, $u->username ? '@' . $u->username : ''])->filter()->implode(' · ') }}</p>
+                    @if ($u->email)<p class="truncate text-[13px] text-mute" title="{{ $u->email }}">{{ $u->email }}</p>@endif
+                    @if ($u->username)<p class="truncate text-[13px] text-mute" title="{{ '@' . $u->username }}">{{ '@' . $u->username }}</p>@endif
                   </div>
                 </div>
               </td>
@@ -464,16 +487,35 @@
                    :description="t('Upload a file (.xlsx, .ods, .csv, .tsv, .txt) whose first row has the columns immatricule, nom, prenom, n_carte, dept, poste, user_name, PW. New departments are added to the list, passwords are stored hashed, and everyone starts as an employee. Or paste one user per line: first, last, email, department, position.')">
       <form method="POST" action="/users/import" enctype="multipart/form-data" class="flex flex-col gap-5">
         @csrf
+        @if (!empty($imported['error'])) <p role="alert" class="rounded-card bg-danger-soft p-4 text-[14px] font-medium text-danger">{{ t($imported['error']) }}</p> @endif
         <x-admin.field :label="t('Paste list')" for="i-list">
           <x-admin.textarea id="i-list" name="list" class="min-h-44 font-mono text-[13px]" placeholder="Nadia, Sabbagh, nadia.sabbagh@company.com, 1, Analyst&#10;Jad, Haddad, jad.haddad@company.com, 2, Intern"></x-admin.textarea>
         </x-admin.field>
         <label class="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-cream px-5 py-3 text-sm font-medium transition hover:bg-cream-deep">
           <x-lucide-upload class="size-4" aria-hidden="true" />{{ t('Upload a table file (.xlsx, .ods, .csv, .tsv, .txt)') }}
-          <input type="file" name="file" accept=".xlsx,.xlsm,.ods,.csv,.tsv,.txt,text/csv,text/plain" class="sr-only">
+          <input type="file" name="file" accept=".xlsx,.xlsm,.ods,.csv,.tsv,.txt,text/csv,text/plain" class="sr-only" onchange="document.getElementById('i-picked').textContent = this.files[0] ? '✓ ' + this.files[0].name + ' (' + Math.max(1, Math.round(this.files[0].size / 1024)) + ' KB)' : ''">
         </label>
+        <p id="i-picked" class="-mt-3 px-1 text-[13px] font-medium text-booked-ink" aria-live="polite"></p>
         <div class="flex justify-end gap-3">
           <x-admin.btn href="/users" variant="soft">{{ t('Cancel') }}</x-admin.btn>
           <x-admin.btn type="submit" variant="dark">{{ t('Import') }}</x-admin.btn>
+        </div>
+      </form>
+    </x-admin.modal>
+  @elseif ($dialog === 'cards')
+    <x-admin.modal :title="t('Update card IDs')" close="/users"
+                   :description="t('Upload the template (.xlsx) with the columns Prénom, Nom, Département, Poste, Type d’utilisateur, Sexe, ID de la carte, ID utilisateur. A row whose ID utilisateur matches a person only gets its card ID updated. A row without an ID utilisateur creates a new user with the default password.')">
+      <form method="POST" action="/users/cards" enctype="multipart/form-data" class="flex flex-col gap-5">
+        @csrf
+        @if (!empty($imported['error'])) <p role="alert" class="rounded-card bg-danger-soft p-4 text-[14px] font-medium text-danger">{{ t($imported['error']) }}</p> @endif
+        <label class="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-cream px-5 py-3 text-sm font-medium transition hover:bg-cream-deep">
+          <x-lucide-upload class="size-4" aria-hidden="true" />{{ t('Choose the Excel file') }}
+          <input type="file" name="file" required accept=".xlsx,.xlsm,.ods,.csv,.tsv,.txt" class="sr-only" onchange="document.getElementById('c-picked').textContent = this.files[0] ? '✓ ' + this.files[0].name + ' (' + Math.max(1, Math.round(this.files[0].size / 1024)) + ' KB)' : ''">
+        </label>
+        <p id="c-picked" class="-mt-3 px-1 text-[13px] font-medium text-booked-ink" aria-live="polite"></p>
+        <div class="flex justify-end gap-3">
+          <x-admin.btn href="/users" variant="soft">{{ t('Cancel') }}</x-admin.btn>
+          <x-admin.btn type="submit" variant="dark">{{ t('Update') }}</x-admin.btn>
         </div>
       </form>
     </x-admin.modal>

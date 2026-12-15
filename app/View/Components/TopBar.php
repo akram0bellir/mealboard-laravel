@@ -2,6 +2,7 @@
 
 namespace App\View\Components;
 
+use App\Services\SeatPool;
 use App\Services\Standing;
 use App\Support\Roles;
 use Illuminate\Support\Facades\Auth;
@@ -21,11 +22,13 @@ class TopBar extends Component
     public function __construct()
     {
         $user = Auth::user();
+        $pool = SeatPool::settings();
         $this->nav = Roles::isKitchen($user?->username) && !Roles::opensAdminSide($user?->User_Type) ? [
             ['href' => '/kitchen', 'label' => 'Kitchen counts'],
             ['href' => '/profile', 'label' => 'Profile'],
         ] : [
             ['href' => '/week', 'label' => 'Week'],
+            ...($user !== null && $pool['on'] && SeatPool::allowed($user, $pool) ? [['href' => '/seats', 'label' => 'Seats']] : []),
             ...(Roles::opensAdminSide($user?->User_Type) ? [['href' => '/admin', 'label' => 'Admin']] : []),
             ...($user?->role() === 'responsible' ? [['href' => '/team', 'label' => 'My team']] : []),
             ['href' => '/notifications', 'label' => 'Notifications'],

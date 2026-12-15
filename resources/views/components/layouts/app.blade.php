@@ -15,6 +15,7 @@
 </head>
 <body class="antialiased">
     {{ $slot }}
+    <x-announcement-popup />
     <x-notification-popup />
 </body>
 </html>

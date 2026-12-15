@@ -90,7 +90,7 @@
       </p>
     @endif
 
-    @if ($status === 'locked' && $hasBooking && $rules->lateCancelCounts)
+    @if ($status === 'locked' && $hasBooking && $rules->lateCancelCounts && !$card['seat']['on'])
       <a href="/week/cancel/{{ $card['key'] }}" class="flex h-9 items-center gap-1.5 rounded-full bg-danger-soft px-4 text-[13px] font-medium text-danger transition-transform duration-200 hover:scale-[1.02]">
         <x-lucide-x class="size-3.5" aria-hidden="true" />
         {{ t('Cancel late · counts as a no-show') }}

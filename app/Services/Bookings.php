@@ -188,6 +188,39 @@ class Bookings
         return null;
     }
 
+    /**
+     * Why this person can't take a seat from the pool for $meal on $date; null when they can. Stricter than booking:
+     * someone on a one-meal plan who already has any meal that day can't take another one.
+     */
+    public static function whyCannotBook(User $user, string $date, string $meal): ?string
+    {
+        $rules = BookingRules::current();
+        $plan = MealPlan::for($user, $rules);
+        $standing = Standing::read($user, true, $rules);
+        [$bookings] = self::forUser($user->id, $date);
+        $current = $bookings[$date] ?? [];
+        if (in_array($meal, $current, true)) {
+            return t('You already have this meal.');
+        }
+        if ($plan['max'] === 1 && $current !== []) {
+            return t('You already have a meal that day. Your plan allows one.');
+        }
+        return self::block($plan, $standing, $date, $meal, $current, $rules);
+    }
+
+    /** Moves one meal from one person to another (the seat pool). False when the giver no longer has it. */
+    public static function transfer(string $fromId, string $toId, string $date, string $meal): bool
+    {
+        $column = self::COLUMN[$meal] ?? null;
+        $row = DB::table('oder')->where('user', $fromId)->where('date', '>=', "$date 00:00:00.000")->where('date', '<=', "$date 23:59:59.999")->lockForUpdate()->first();
+        if ($column === null || !$row || (int) $row->{$column} !== 1 || (int) $row->{"attended_$meal"} === 1 || (int) $row->{"no_show_$meal"} === 1) {
+            return false;
+        }
+        self::adminRemove($row->id, [$meal]);
+        self::adminAdd($toId, $date, [$meal]);
+        return true;
+    }
+
     /** Creates or updates the day's row, or deletes it when no meals are left. */
     private static function save(string $userId, string $date, array $meals, ?string $id): void
     {

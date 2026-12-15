@@ -160,6 +160,8 @@ class UserController extends Controller
             $dialog = 'new';
         } elseif ($request->query('import')) {
             $dialog = 'import';
+        } elseif ($request->query('cards') && Roles::isSuper($me->User_Type)) {
+            $dialog = 'cards';
         } elseif ($id = $request->query('edit')) {
             $edit = $all->firstWhere('id', $id);
             $dialog = $edit ? 'edit' : null;
@@ -318,17 +320,83 @@ class UserController extends Controller
         return redirect('/users')->with('users_flash', $user->fullName() . ' was deleted.');
     }
 
+    /** A result the banner on the Users page shows as a failure (nothing was imported). */
+    private function importFailure(string $message, ?string $name = null, ?int $size = null): array
+    {
+        return ['done' => 0, 'updated' => 0, 'created' => 0, 'skipped' => [], 'error' => $message, 'file' => $name ? ['name' => $name, 'size' => $size] : null];
+    }
+
+    /** Checks an uploaded file really arrived and is a table; returns an error message, or null when it is fine. */
+    private function uploadProblem(?\Illuminate\Http\UploadedFile $file): ?string
+    {
+        if (!$file) {
+            return null;
+        }
+        if (!$file->isValid()) {
+            return match ($file->getError()) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'The file is too big for the server (limit ' . ini_get('upload_max_filesize') . ').',
+                UPLOAD_ERR_PARTIAL => 'The upload was interrupted. Please try again.',
+                UPLOAD_ERR_NO_FILE => 'No file was received.',
+                default => 'The file could not be uploaded (' . $file->getErrorMessage() . ').',
+            };
+        }
+        $name = $file->getClientOriginalName();
+        if (!in_array(TableReader::extension($name), ['xlsx', 'xlsm', 'ods', 'csv', 'tsv', 'txt'], true)) {
+            return "\"{$name}\" is not a supported file. Use .xlsx, .ods, .csv, .tsv or .txt (an old .xls must be saved as .xlsx first).";
+        }
+        if ($file->getSize() === 0) {
+            return "\"{$name}\" is empty.";
+        }
+        return null;
+    }
+
+    /** Runs an import on an uploaded file and keeps the file's name and size so the page can confirm it arrived. */
+    private function runUpload(\Illuminate\Http\UploadedFile $file, callable $run): array
+    {
+        $name = $file->getClientOriginalName();
+        $size = (int) $file->getSize();
+        try {
+            $result = $run($file->getRealPath(), $name);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->importFailure('The file could not be read: ' . (config('app.debug') ? $e->getMessage() : 'it may be damaged or not a real spreadsheet.'), $name, $size);
+        }
+        $result['file'] = ['name' => $name, 'size' => $size];
+        return $result;
+    }
+
+    /** Super admin only: a sheet that updates card ids (matched on ID utilisateur) and creates people who have no ID. */
+    public function cards(Request $request): RedirectResponse
+    {
+        abort_unless(Roles::isSuper($request->user()->User_Type), 403);
+        $file = $request->file('file');
+        if (!$file) {
+            return redirect('/users?cards=1')->with('users_imported', $this->importFailure('No file was received. Choose the Excel file first (if you did, it may be larger than the server allows).'));
+        }
+        if ($problem = $this->uploadProblem($file)) {
+            return redirect('/users?cards=1')->with('users_imported', $this->importFailure($problem, $file->getClientOriginalName()));
+        }
+        return redirect('/users')->with('users_imported', $this->runUpload($file, fn ($path, $name) => UserImport::cards($path, $name)));
+    }
+
     /** One user per line: first, last, email, department, position. */
     public function import(Request $request): RedirectResponse
     {
         $text = (string) $request->input('list');
-        if ($file = $request->file('file')) {
+        $file = $request->file('file');
+        if (!$file && trim($text) === '') {
+            return redirect('/users?import=1')->with('users_imported', $this->importFailure('Nothing to import: choose a file or paste a list.'));
+        }
+        if ($problem = $this->uploadProblem($file)) {
+            return redirect('/users?import=1')->with('users_imported', $this->importFailure($problem, $file->getClientOriginalName()));
+        }
+        if ($file) {
             $name = $file->getClientOriginalName();
             $ext = TableReader::extension($name);
             // A spreadsheet is always the column-named import; a text file only when its first line names the columns.
             $named = in_array($ext, ['csv', 'tsv', 'txt'], true) && preg_match('/user_name|prenom/i', TableReader::firstLine($file->getRealPath()));
             if (in_array($ext, ['xlsx', 'xlsm', 'ods'], true) || $named) {
-                return redirect('/users')->with('users_imported', UserImport::sheet($file->getRealPath(), false, $name));
+                return redirect('/users')->with('users_imported', $this->runUpload($file, fn ($path, $n) => UserImport::sheet($path, false, $n)));
             }
             $text .= "\n" . file_get_contents($file->getRealPath());
         }
@@ -367,7 +435,7 @@ class UserController extends Controller
             $done++;
         }
 
-        return redirect('/users')->with('users_imported', ['done' => $done, 'skipped' => $skipped]);
+        return redirect('/users')->with('users_imported', ['done' => $done, 'skipped' => $skipped, 'file' => $file ? ['name' => $file->getClientOriginalName(), 'size' => (int) $file->getSize()] : null]);
     }
 
     private function save(Request $request, ?User $user): RedirectResponse
