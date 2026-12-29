@@ -83,11 +83,11 @@
 
     <p role="status" aria-live="polite" data-meal-week-status class="mt-8 min-h-5 text-[13px] text-ink">{{ $status ? t($status) : '' }}</p>
 
-    <div class="mt-8 overflow-x-auto pb-0">
-      <div class="grid min-w-[1200px] grid-cols-7 gap-8">
+    <div class="mt-6 overflow-x-auto p-1">
+      <div class="grid min-w-[1060px] grid-cols-7 grid-rows-[repeat(4,auto)] gap-3">
         @foreach ($days as $i => $date)
           @php $st = $statusOf($date); $locked = $st === 'past'; @endphp
-          <div class="reveal flex flex-col gap-8" style="animation-delay: {{ $i * 80 }}ms">
+          <div class="reveal row-span-4 grid grid-rows-subgrid" style="animation-delay: {{ $i * 80 }}ms">
             <div class="flex items-start justify-between px-2 pb-1">
               <div>
                 <p class="text-[13px] font-medium {{ $st === 'today' ? 'text-ink' : 'text-mute' }}">{{ Days::fromKey($date)->translatedFormat('D') }}</p>
@@ -101,7 +101,9 @@
                   $dish = $menu[$date][$meal] ?? null;
                   $booked = $bookings[$date][$meal] ?? 0;
                   $label = $rules->mealLabel($meal);
-                  $slot = 'group flex min-h-36 w-38 h-52 flex-col justify-between gap-3 rounded-[20px] p-4 text-start transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink '
+                  // Only the description shows here; a dish saved without one falls back to its name.
+                  $text = $dish ? (trim($dish['description']) !== '' ? trim($dish['description']) : $dish['name']) : '';
+                  $slot = 'group flex min-h-36 w-full min-w-0 flex-col gap-3 rounded-[20px] p-4 text-start transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink '
                         . ($dish ? 'bg-cream-deep hover:bg-[#e1ddcc]' : 'bg-transparent hover:bg-cream-deep')
                         . ($locked ? ' cursor-not-allowed opacity-50 hover:bg-transparent' : ' cursor-pointer')
                         . ($armed && !$locked ? ' ring-2 ring-ink ring-offset-2 ring-offset-cream' : '');
@@ -112,12 +114,12 @@
                   @if ($locked)<x-lucide-lock class="size-3.5 text-mute" aria-hidden="true" />@endif
                 </div>
                 @if ($dish)
-                  <div class="flex flex-col gap-1"><p class="text-[15px] leading-snug font-medium" dir="auto">{{ $dish['name'] }}</p>@if (trim($dish['description']) !== '')<p class="line-clamp-2 text-[12px] leading-snug text-mute" dir="auto" title="{{ $dish['description'] }}">{{ $dish['description'] }}</p>@endif</div>
+                  <p class="text-[14px] leading-relaxed font-medium whitespace-pre-line wrap-anywhere" dir="auto">{!! str_replace('+', '+<wbr>', e($text)) !!}</p>
                 @else
-                  <span class="inline-flex items-center gap-1.5 text-[13px] text-mute group-hover:text-ink"><x-lucide-plus class="size-4" aria-hidden="true" />{{ t('Add') }} {{ mb_strtolower($label) }}</span>
+                  <span class="mt-auto inline-flex items-center gap-1.5 text-[13px] text-mute group-hover:text-ink"><x-lucide-plus class="size-4" aria-hidden="true" />{{ t('Add') }} {{ mb_strtolower($label) }}</span>
                 @endif
                 @if ($dish && $booked > 0)
-                  <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[11px] font-medium text-lime"><x-lucide-triangle-alert class="size-3" aria-hidden="true" />{{ $booked }} {{ t('booked') }}</span>
+                  <span class="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[11px] font-medium text-lime"><x-lucide-triangle-alert class="size-3" aria-hidden="true" />{{ $booked }} {{ t('booked') }}</span>
                 @endif
               @php $inner = ob_get_clean(); @endphp
               @if ($locked)
@@ -129,7 +131,7 @@
                   <button type="submit" class="{{ $slot }}" aria-label="{{ t('Place template in {0}', [0 => $label . ', ' . Days::fromKey($date)->translatedFormat('D j M')]) }}">{!! $inner !!}</button>
                 </form>
               @else
-                <a href="{{ $q(['slot' => $date . ':' . $meal]) }}" class="{{ $slot }}" aria-label="{{ t('Edit {0}', [0 => $label . ', ' . Days::fromKey($date)->translatedFormat('D j M') . ': ' . ($dish['name'] ?? t('empty'))]) }}">{!! $inner !!}</a>
+                <a href="{{ $q(['slot' => $date . ':' . $meal]) }}" class="{{ $slot }}" aria-label="{{ t('Edit {0}', [0 => $label . ', ' . Days::fromKey($date)->translatedFormat('D j M') . ': ' . ($dish ? $text : t('empty'))]) }}">{!! $inner !!}</a>
               @endif
             @endforeach
           </div>

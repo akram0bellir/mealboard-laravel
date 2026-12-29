@@ -99,19 +99,29 @@ class PagesAndSettingsTest extends TestCase
             ->assertSee('formaction="/meals/copy-paired"', false);
     }
 
-    public function test_dish_name_and_description_both_show_on_phone_and_in_the_meals_grid(): void
+    public function test_the_food_is_shown_by_its_description_and_never_by_its_title(): void
     {
         Menu::set('2026-11-06', 'lunch', 'Pizza pois chiches', 'Pizza lentilles');
+        Menu::set('2026-11-06', 'dinner', 'Soupe de legumes', '');
 
         $this->actingAs($this->person());
         $rules = \App\Services\BookingRules::current();
         $cards = \App\Services\WeekPage::build(auth()->user())['cards'];
         $phone = view('components.week.mobile-picker', ['cards' => $cards, 'plan' => ['meals' => ['lunch']], 'rules' => $rules])->render();
-        $this->assertStringContainsString('Pizza pois chiches', $phone);
+        $this->assertStringNotContainsString('Pizza pois chiches', $phone);
         $this->assertStringContainsString('Pizza lentilles', $phone);
 
+        // The day card shows every meal, also one outside the plan; a dish without a description shows its name.
+        $card = collect($cards)->firstWhere('key', '2026-11-06');
+        $day = view('components.week.day-card', ['card' => $card, 'plan' => ['meals' => ['lunch']], 'rules' => $rules])->render();
+        $this->assertStringNotContainsString('Pizza pois chiches', $day);
+        $this->assertStringContainsString('Pizza lentilles', $day);
+        $this->assertStringContainsString('Soupe de legumes', $day);
+        $this->assertStringContainsString('Not in your plan', $day);
+
         $this->actingAs($this->admin())->get('/meals?week=2026-11-01')
-            ->assertOk()->assertSee('Pizza pois chiches')->assertSee('Pizza lentilles');
+            ->assertOk()->assertDontSee('Pizza pois chiches')->assertSee('Pizza lentilles')
+            ->assertSee('Soupe de legumes'); // no description: the name is shown instead
     }
     /* ---- invoices and statistics: the figures must match the data ---- */
 

@@ -39,16 +39,14 @@
                 $booked = in_array($meal, $card['booked'], true);
                 $label = $rules->mealLabel($meal);
                 $interactive = $open && ($booked || ($dish && !$card['outOfAccess'] && !$card['full']));
-                $dishName = $dish ? $dish['name'] : t('{meal} not served', ['meal' => $label]);
-                $description = $dish && trim($dish['description']) !== $dish['name'] ? trim($dish['description']) : '';
                 $lateCancel = $booked && $status === 'locked' && $rules->lateCancelCounts && !$card['seat']['on'];
               @endphp
               <li class="flex flex-col gap-2 {{ !$loop->first ? 'border-t border-ink/10 pt-3' : '' }}">
-                <p dir="auto" class="text-[15px] text-start {{ $dish ? 'text-ink' : 'text-muted-light' }}">
-                  @if (count($shown) > 1)<span class="font-medium">{{ $label }} · </span>@endif{{ $dishName }}
-                </p>
-                @if ($description !== '')
-                  <p dir="auto" class="text-start text-[13px] leading-snug text-muted-light">{{ $description }}</p>
+                @if ($dish)
+                  @if (count($shown) > 1)<p class="text-[13px] font-medium text-muted-light">{{ $label }}</p>@endif
+                  <p dir="auto" class="text-start text-[15px] leading-relaxed text-ink whitespace-pre-line wrap-anywhere">{!! str_replace('+', '+<wbr>', e($dish['text'])) !!}</p>
+                @else
+                  <p class="text-start text-[15px] text-muted-light">{{ t('{meal} not served', ['meal' => $label]) }}</p>
                 @endif
 
                 <div class="flex flex-wrap items-center gap-3">

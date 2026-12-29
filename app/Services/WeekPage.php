@@ -63,9 +63,10 @@ class WeekPage
     }
 
     /**
-     * The dishes served each day: date => meal => ['name', 'description'] (days without a dish are left out).
+     * The dishes served each day: date => meal => ['name', 'description', 'text'] (days without a dish are left out).
+     * 'text' is what people read on the week page: the description, or the name when there is none.
      *
-     * @return array<string, array<string, array{name: string, description: string}>>
+     * @return array<string, array<string, array{name: string, description: string, text: string}>>
      */
     private static function menu(string $from, string $to): array
     {
@@ -86,7 +87,8 @@ class WeekPage
             foreach ($fields as $meal => [$title, $description]) {
                 $name = trim((string) $row->{$title});
                 if ($name !== '') {
-                    $dishes[$meal] = ['name' => $name, 'description' => (string) $row->{$description}];
+                    $about = trim((string) $row->{$description});
+                    $dishes[$meal] = ['name' => $name, 'description' => (string) $row->{$description}, 'text' => $about !== '' ? $about : $name];
                 }
             }
             $menu[$date] = $dishes;
