@@ -99,6 +99,20 @@ class PagesAndSettingsTest extends TestCase
             ->assertSee('formaction="/meals/copy-paired"', false);
     }
 
+    public function test_dish_name_and_description_both_show_on_phone_and_in_the_meals_grid(): void
+    {
+        Menu::set('2026-11-06', 'lunch', 'Pizza pois chiches', 'Pizza lentilles');
+
+        $this->actingAs($this->person());
+        $rules = \App\Services\BookingRules::current();
+        $cards = \App\Services\WeekPage::build(auth()->user())['cards'];
+        $phone = view('components.week.mobile-picker', ['cards' => $cards, 'plan' => ['meals' => ['lunch']], 'rules' => $rules])->render();
+        $this->assertStringContainsString('Pizza pois chiches', $phone);
+        $this->assertStringContainsString('Pizza lentilles', $phone);
+
+        $this->actingAs($this->admin())->get('/meals?week=2026-11-01')
+            ->assertOk()->assertSee('Pizza pois chiches')->assertSee('Pizza lentilles');
+    }
     /* ---- invoices and statistics: the figures must match the data ---- */
 
     public function test_the_september_invoice_total(): void

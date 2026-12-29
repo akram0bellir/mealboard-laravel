@@ -112,7 +112,7 @@
                   @if ($locked)<x-lucide-lock class="size-3.5 text-mute" aria-hidden="true" />@endif
                 </div>
                 @if ($dish)
-                  <div class="flex flex-col gap-1"><p class="text-[15px] leading-snug font-medium" dir="auto">{{ $dish['name'] }}</p></div>
+                  <div class="flex flex-col gap-1"><p class="text-[15px] leading-snug font-medium" dir="auto">{{ $dish['name'] }}</p>@if (trim($dish['description']) !== '')<p class="line-clamp-2 text-[12px] leading-snug text-mute" dir="auto" title="{{ $dish['description'] }}">{{ $dish['description'] }}</p>@endif</div>
                 @else
                   <span class="inline-flex items-center gap-1.5 text-[13px] text-mute group-hover:text-ink"><x-lucide-plus class="size-4" aria-hidden="true" />{{ t('Add') }} {{ mb_strtolower($label) }}</span>
                 @endif

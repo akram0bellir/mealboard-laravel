@@ -58,12 +58,31 @@ class Bookings
     }
 
     /**
+     * Runs $work while holding this person's row, so two requests for the same person (a double tap on "Confirm")
+     * run one after the other: the second one sees the booking the first one made instead of adding another row.
+     */
+    public static function oneAtATime(string $userId, \Closure $work): mixed
+    {
+        return DB::transaction(function () use ($userId, $work) {
+            // First query of the transaction on purpose: what is read after it includes what the other request saved.
+            DB::table('user')->where('id', $userId)->lockForUpdate()->first(['id']);
+            return $work();
+        }, 3);
+    }
+
+    /**
      * Applies several changes at once: ['2026-11-06' => ['book' => ['lunch'], 'cancel' => []], ...].
-     * Every change is checked again here, whatever the page sent.
+     * Every change is checked again here, whatever the page sent. A day that already is as asked counts as done
+     * (the second of two identical requests must not answer "nothing could be changed").
      *
      * @return array{done: string[], skipped: array<int, array{date: string, meal: ?string, reason: string}>}
      */
     public static function apply(User $user, array $changes): array
+    {
+        return self::oneAtATime($user->id, fn () => self::applyChanges($user, $changes));
+    }
+
+    private static function applyChanges(User $user, array $changes): array
     {
         $rules = BookingRules::current();
         $plan = MealPlan::for($user, $rules);
@@ -91,10 +110,13 @@ class Bookings
             $before = $bookings[$date] ?? [];
             $cancel = array_values(array_intersect(BookingRules::MEALS, (array) ($change['cancel'] ?? [])));
             $meals = array_values(array_diff($before, $cancel));
-            foreach (array_values(array_intersect(BookingRules::MEALS, (array) ($change['book'] ?? []))) as $meal) {
+            $book = array_values(array_intersect(BookingRules::MEALS, (array) ($change['book'] ?? [])));
+            $refused = false;
+            foreach ($book as $meal) {
                 $blocked = self::block($plan, $standing, $date, $meal, $single ? [] : $meals, $rules);
                 if ($blocked !== null) {
                     $skipped[] = ['date' => $date, 'meal' => $meal, 'reason' => $blocked];
+                    $refused = true;
                     continue;
                 }
                 $meals = $single ? [$meal] : (in_array($meal, $meals, true) ? $meals : [...$meals, $meal]);
@@ -103,6 +125,8 @@ class Bookings
             $meals = array_values(array_intersect(BookingRules::MEALS, $meals));
             if ($meals !== array_values(array_intersect(BookingRules::MEALS, $before))) {
                 self::save($user->id, $date, $meals, $ids[$date] ?? null);
+                $done[] = $date;
+            } elseif (!$refused && ($book !== [] || $cancel !== [])) {
                 $done[] = $date;
             }
         }
@@ -116,6 +140,11 @@ class Bookings
      * @return array{ok: bool, reason?: string}
      */
     public static function cancelDay(User $user, string $date, ?array $meals): array
+    {
+        return self::oneAtATime($user->id, fn () => self::cancelDayNow($user, $date, $meals));
+    }
+
+    private static function cancelDayNow(User $user, string $date, ?array $meals): array
     {
         $rules = BookingRules::current();
         [$bookings, $ids, $frozen] = self::forUser($user->id, $date);
@@ -256,8 +285,14 @@ class Bookings
      */
     public static function adminAdd(string $userId, string $date, array $meals): array
     {
+        return self::oneAtATime($userId, fn () => self::adminAddNow($userId, $date, $meals));
+    }
+
+    private static function adminAddNow(string $userId, string $date, array $meals): array
+    {
         $meals = array_values(array_intersect(array_keys(self::COLUMN), $meals));
-        $row = DB::table('oder')->where('user', $userId)->where('date', '>=', "$date 00:00:00.000")->where('date', '<=', "$date 23:59:59.999")->first();
+        // Locked read: inside a larger transaction (the seat pool) a plain read could miss a row saved meanwhile.
+        $row = DB::table('oder')->where('user', $userId)->where('date', '>=', "$date 00:00:00.000")->where('date', '<=', "$date 23:59:59.999")->lockForUpdate()->first();
         $current = $row ? array_keys(array_filter(self::COLUMN, fn ($c) => (int) $row->{$c} === 1)) : [];
         $added = array_values(array_diff($meals, $current));
         if ($added !== []) {

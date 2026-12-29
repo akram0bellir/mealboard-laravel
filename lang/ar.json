@@ -1404,5 +1404,17 @@
     "Given up · waiting": "تم التنازل · في الانتظار",
     "{count} meal(s) given up and still free": "{count} وجبة متنازل عنها ومتاحة",
     "No meal given up yet": "لا توجد وجبة متنازل عنها بعد",
-    "Seats": "الوجبات المتنازل عنها"
+    "Seats": "الوجبات المتنازل عنها",
+    "Duplicate bookings": "حجوزات مكررة",
+    "Days a person was booked twice. Cleaning keeps one booking with all its meals; a meal served once is served, and a wrong no-show gives its strike back.": "أيام حُجز فيها لشخص مرتين. يُبقي التنظيف حجزًا واحدًا بكل وجباته؛ والوجبة التي قُدّمت مرة تبقى مقدّمة، والغياب المسجّل خطأً يُلغى إنذاره.",
+    "No duplicate bookings.": "لا توجد حجوزات مكررة.",
+    "{0} bookings": "{0} حجوزات",
+    "After cleaning": "بعد التنظيف",
+    "{0} wrong no-show(s)": "{0} غياب مسجّل خطأً",
+    "strikes now: {0}": "الإنذارات الحالية: {0}",
+    "I have checked this list": "لقد راجعت هذه القائمة",
+    "Clean duplicates": "تنظيف المكرر",
+    "Tick the box first: nothing was cleaned.": "ضع علامة في المربع أولاً: لم يُنظَّف شيء.",
+    "Nothing was cleaned, the backup failed: {0}": "لم يُنظَّف شيء، فشل النسخ الاحتياطي: {0}",
+    "{0} day(s) cleaned: {1} extra booking(s) removed, {2} strike(s) given back. Copy made before: {3}": "تم تنظيف {0} يوم: حُذف {1} حجز زائد، وأُلغي {2} إنذار. النسخة المحفوظة قبل التنظيف: {3}"
 }

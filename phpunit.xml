@@ -31,6 +31,8 @@
         <env name="DB_USERNAME" value="root"/>
         <env name="DB_PASSWORD" value=""/>
         <env name="DB_URL" value=""/>
+        <!-- Each test makes a new app: with a shared connection, PHP freeing the previous one rolls back the running test. -->
+        <env name="DB_PERSISTENT" value="false"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

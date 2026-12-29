@@ -17,6 +17,15 @@ class BookingsTest extends TestCase
         $this->assertSame(['lunch'], $this->meals($p, '2026-11-06'));
     }
 
+    public function test_the_same_request_sent_twice_answers_done_and_keeps_one_row(): void
+    {
+        $p = $this->person();
+        $change = ['2026-11-06' => ['book' => ['lunch']]];
+        Bookings::apply($p, $change);
+        $this->assertSame(['done' => ['2026-11-06'], 'skipped' => []], Bookings::apply($p, $change));
+        $this->assertSame(1, DB::table('oder')->where('user', $p->id)->count());
+    }
+
     public function test_one_meal_a_day_replaces_the_booked_one(): void
     {
         $p = $this->person();

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AdminPage;
+use App\Http\Middleware\EnsureSchema;
 use App\Http\Middleware\EnsureSide;
 use App\Http\Middleware\RequireAgreement;
 use App\Http\Middleware\SetLocale;
@@ -19,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/');
-        $middleware->web(append: [SetLocale::class, RequireAgreement::class]);
+        $middleware->web(append: [EnsureSchema::class, SetLocale::class, RequireAgreement::class]);
         // The gate's line ending is "\n" or "\r\n": keep it as sent.
         $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/gate')]);
         // The control panel checks its own X-CSRF token (same as the PHP version's page script).

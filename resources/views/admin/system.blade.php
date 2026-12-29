@@ -36,6 +36,29 @@
         </ul>
       </x-admin.card>
 
+      {{-- ------------------------------------------------------------ Duplicate bookings --}}
+      <x-admin.card tone="page" class="flex flex-col gap-4 xl:col-span-2">
+        <h2 class="text-2xl font-medium tracking-[-0.01em]">{{ t('Duplicate bookings') }}</h2>
+        <p class="text-[13px] text-mute">{{ t('Days a person was booked twice. Cleaning keeps one booking with all its meals; a meal served once is served, and a wrong no-show gives its strike back.') }}</p>
+        @if (!$duplicates)
+          <p class="text-[14px] text-mute">{{ t('No duplicate bookings.') }}</p>
+        @else
+          <ul class="flex flex-col gap-1.5 text-[13px]" data-duplicates>
+            @foreach ($duplicates as $d)
+              <li class="rounded-[12px] bg-cream px-3 py-2">
+                <span class="font-medium">{{ $d['name'] }}</span> <span class="text-mute tabular-nums">· {{ $d['day'] }} · {{ t('{0} bookings', [0 => $d['rows']]) }}</span>
+                <span class="block text-mute">{{ t('After cleaning') }}: {{ implode(', ', array_map(fn ($m, $s) => t(ucfirst($m)) . ' (' . t($s) . ')', array_keys($d['meals']), $d['meals'])) ?: '-' }} · {{ t('{0} wrong no-show(s)', [0 => $d['wrongMissed']]) }} · {{ t('strikes now: {0}', [0 => $d['strikes']]) }}</span>
+              </li>
+            @endforeach
+          </ul>
+          <form method="POST" action="/system/duplicates" class="flex flex-wrap items-center gap-4">
+            @csrf
+            <label class="flex items-center gap-2 text-[14px]"><input type="checkbox" name="confirm" value="1" required>{{ t('I have checked this list') }}</label>
+            <x-admin.btn type="submit" variant="dark" size="sm">{{ t('Clean duplicates') }}</x-admin.btn>
+          </form>
+        @endif
+      </x-admin.card>
+
       {{-- ------------------------------------------------------------ Cron --}}
       <x-admin.card tone="page" class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-3">

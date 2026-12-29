@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\Backup;
 use App\Services\Cron;
+use App\Services\DuplicateBookings;
 use App\Services\Mailer;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
@@ -72,6 +73,7 @@ class SystemController extends Controller
             'emails' => DB::table('pending_emails')->orderByDesc('created')->limit(15)->get(),
             'backups' => $backups,
             'backupLog' => Backup::logTail(),
+            'duplicates' => DuplicateBookings::find(),
             'status' => session('system_status'),
         ]);
     }
@@ -105,6 +107,28 @@ class SystemController extends Controller
             return $this->back(false, 'Backup failed: ' . $e->getMessage());
         }
         return $this->back(!$r['warnings'], 'Backup written: ' . basename($r['file']) . ' (' . $this->size($r['size']) . ').' . ($r['warnings'] ? ' ' . implode(' ', $r['warnings']) : ''));
+    }
+
+    /** Makes one booking of the days a person was booked twice. The database is saved to its own file first. */
+    public function cleanDuplicates(Request $request): RedirectResponse
+    {
+        $this->superOnly($request);
+        if (!$request->boolean('confirm')) {
+            return $this->back(false, t('Tick the box first: nothing was cleaned.'));
+        }
+        if (DuplicateBookings::find() === []) {
+            return $this->back(true, t('No duplicate bookings.'));
+        }
+        try {
+            // Not the hourly backup: a second run in the same hour would overwrite the copy made before cleaning.
+            $file = Backup::dir() . '/before-cleaning-' . gmdate('Y-m-d-His') . '.sql.gz';
+            Backup::dumpDatabase($file);
+            @chmod($file, 0600);
+        } catch (\Throwable $e) {
+            return $this->back(false, t('Nothing was cleaned, the backup failed: {0}', [0 => $e->getMessage()]));
+        }
+        $r = DuplicateBookings::clean();
+        return $this->back(true, t('{0} day(s) cleaned: {1} extra booking(s) removed, {2} strike(s) given back. Copy made before: {3}', [0 => $r['days'], 1 => $r['removed'], 2 => $r['strikes'], 3 => basename($file)]));
     }
 
     private function back(bool $ok, string $text): RedirectResponse

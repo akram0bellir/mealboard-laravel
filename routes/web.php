@@ -130,6 +130,7 @@ Route::middleware(['auth', 'side:admin', 'admin.page'])->group(function () {
     Route::post('/system/cron', [SystemController::class, 'runCron']);
     Route::post('/system/emails', [SystemController::class, 'sendEmails']);
     Route::post('/system/backup', [SystemController::class, 'backup']);
+    Route::post('/system/duplicates', [SystemController::class, 'cleanDuplicates']);
 
     Route::get('/invoices', [InvoiceController::class, 'index']);
     Route::get('/invoices/csv', [InvoiceController::class, 'csv']);
