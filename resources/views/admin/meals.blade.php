@@ -7,7 +7,7 @@
         $diff = (int) Days::fromKey($today)->diffInDays(Days::fromKey($d), false);
         return $diff < 0 ? 'past' : ($diff === 0 ? 'today' : ($diff < \App\Http\Controllers\Admin\MealController::WINDOW_DAYS ? 'open' : 'draft'));
     };
-    $q = fn (array $extra = []) => '/meals?' . str_replace('%3A', ':', http_build_query(array_filter(array_replace(['week' => $week, 'arm' => $armed->id ?? null], $extra))));
+    $q = fn (array $extra = []) => '/meals?' . str_replace('%3A', ':', http_build_query(array_filter(array_replace(['week' => $week, 'arm' => $armed->id ?? null, 'copy' => $clip['from'] ?? null], $extra))));
     $kindOf = fn (string $m) => $m === 'breakfast' ? 'Breakfast' : 'Lunch/dinner';
     $total = \App\Http\Controllers\Admin\MealController::WINDOW_DAYS * 3;
 @endphp
@@ -40,7 +40,7 @@
 
   <div class="flex flex-col gap-6" data-meals-week-content data-navigation-error="{{ t('Could not load that week. Please try again.') }}">
   <x-admin.section tone="none">
-    <div class="flex flex-col gap-8 xl:flex-row xl:items-center xl:justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
       <div class="flex flex-wrap items-center gap-3">
         <x-admin.btn :href="$q(['week' => Days::add($week, -7)])" variant="dark" size="icon" aria-label="{{ t('Previous week') }}" data-meal-week-link="previous"><x-lucide-chevron-left /></x-admin.btn>
         <div class="min-w-44 px-2">
@@ -61,10 +61,14 @@
       <div class="flex flex-wrap items-center gap-3">
         <form method="GET" action="/meals" data-autosubmit data-meal-week-picker class="flex items-center gap-3">
           @if ($armed)<input type="hidden" name="arm" value="{{ $armed->id }}">@endif
+          @if ($clip)<input type="hidden" name="copy" value="{{ $clip['from'] }}">@endif
           <label class="sr-only" for="week-picker">{{ t('Jump to week') }}</label>
           <x-admin.input tone="page" id="week-picker" type="date" name="week" value="{{ $week }}" class="!h-11 !w-auto" />
           <x-admin.btn type="submit" variant="soft">{{ t('Go') }}</x-admin.btn>
         </form>
+        @if (!$clip && $menu !== [])
+          <x-admin.btn :href="$q(['copy' => $week, 'arm' => null])" variant="dark" data-meal-week-link="copy"><x-lucide-clipboard-copy />{{ t('Copy this week') }}</x-admin.btn>
+        @endif
         <form method="POST" action="/meals/copy">
           @csrf
           <input type="hidden" name="week" value="{{ $week }}">
@@ -78,6 +82,33 @@
       <div class="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-full bg-ink py-2 pe-2 ps-5 text-page">
         <p class="text-[15px]"><x-lucide-bookmark class="me-2 inline size-4 text-lime" aria-hidden="true" />{{ t('Click any slot to place') }} <span class="text-lime">{{ $armed->title }}</span></p>
         <x-admin.btn :href="'/meals?week=' . $week" variant="soft-dark" size="sm"><x-lucide-x />{{ t('Done') }}</x-admin.btn>
+      </div>
+    @endif
+
+    @if ($clip)
+      <div class="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-card bg-ink p-5 text-page" data-copied-week>
+        <div class="flex flex-col gap-1">
+          <p class="text-[15px]"><x-lucide-clipboard-copy class="me-2 inline size-4 text-lime" aria-hidden="true" />{{ t('Copied week') }}: <span class="text-lime">{{ $weekRange($clip['from']) }}</span> · {{ t('{0} meals', [0 => $clip['meals']]) }}</p>
+          <p class="text-[13px] text-mute-dark">
+            @if ($clip['from'] === $week){{ t('Go to another week with the arrows or the date, then paste.') }}
+            @elseif ($days[6] < $today){{ t('This week is past, so it cannot be changed. Choose a week from today on.') }}
+            @elseif (!$clip['new'] && !$clip['planned']){{ t('Nothing to paste: this week already has these meals.') }}
+            @else{{ t('Paste into') }} {{ $weekRange($week) }}: {{ t('{0} empty slots will be filled.', [0 => count($clip['new'])]) }}@endif
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          @if ($clip['from'] !== $week && ($clip['new'] || $clip['planned']))
+            <form method="POST" action="/meals/paste" class="flex flex-wrap items-center gap-4">
+              @csrf
+              <input type="hidden" name="from" value="{{ $clip['from'] }}"><input type="hidden" name="to" value="{{ $week }}">
+              @if ($clip['planned'])
+                <label class="flex cursor-pointer items-center gap-2 text-[14px]"><input type="checkbox" name="replace" value="1" @required(!$clip['new']) class="size-5 cursor-pointer accent-lime">{{ t('Replace the {0} meals already planned', [0 => count($clip['planned'])]) }}</label>
+              @endif
+              <x-admin.btn type="submit" variant="primary"><x-lucide-clipboard-paste />{{ t('Paste here') }}</x-admin.btn>
+            </form>
+          @endif
+          <x-admin.btn :href="$q(['copy' => null])" variant="soft-dark" data-meal-week-link="copy"><x-lucide-x />{{ t('Done') }}</x-admin.btn>
+        </div>
       </div>
     @endif
 

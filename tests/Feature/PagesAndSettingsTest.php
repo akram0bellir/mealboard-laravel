@@ -88,6 +88,51 @@ class PagesAndSettingsTest extends TestCase
         }
     }
 
+    public function test_an_old_week_can_be_pasted_into_any_later_week(): void
+    {
+        foreach (['2026-10-04', '2026-10-05', '2026-12-13', '2026-12-14'] as $day) {
+            DB::table('meun')->where('day', 'like', "$day%")->delete();
+        }
+        Menu::set('2026-10-04', 'lunch', 'Couscous', 'Salade + couscous'); // Sunday
+        Menu::set('2026-10-05', 'lunch', 'Pizza', 'Pizza + yaourt');       // Monday
+        Menu::set('2026-12-14', 'lunch', 'Already planned', '');           // Monday
+        $admin = $this->admin();
+        $paste = ['from' => '2026-10-04', 'to' => '2026-12-13'];
+
+        $this->actingAs($admin)->get('/meals?week=2026-10-04')->assertOk()->assertSee('copy=2026-10-04', false);
+        $this->actingAs($admin)->get('/meals?week=2026-12-13&copy=2026-10-04')->assertOk()
+            ->assertSee('Paste here')->assertSee('href="/meals?week=2026-12-20&amp;copy=2026-10-04"', false);
+
+        $this->actingAs($admin)->post('/meals/paste', $paste)->assertRedirect('/meals?week=2026-12-13&copy=2026-10-04');
+        $this->assertSame(['name' => 'Couscous', 'description' => 'Salade + couscous'], Menu::dish('2026-12-13', 'lunch'));
+        $this->assertSame('Already planned', Menu::dish('2026-12-14', 'lunch')['name'], 'kept unless "replace" is ticked');
+
+        $this->actingAs($admin)->post('/meals/paste', $paste + ['replace' => 1]);
+        $this->assertSame('Pizza', Menu::dish('2026-12-14', 'lunch')['name']);
+        $this->assertSame('Couscous', Menu::dish('2026-10-04', 'lunch')['name'], 'the copied week does not change');
+    }
+
+    public function test_pasting_a_week_never_changes_past_days(): void
+    {
+        foreach (['2026-10-06', '2026-10-09'] as $day) { // Tuesday, Friday
+            Menu::set($day, 'dinner', 'Old menu', '');
+        }
+        Menu::set('2026-11-03', 'dinner', 'Served on Tuesday', '');
+        Menu::set('2026-11-06', 'dinner', 'Planned for Friday', '');
+
+        // Today is Thursday 5 November.
+        $this->actingAs($this->admin())->post('/meals/paste', ['from' => '2026-10-04', 'to' => '2026-11-01', 'replace' => 1]);
+        $this->assertSame('Served on Tuesday', Menu::dish('2026-11-03', 'dinner')['name']);
+        $this->assertSame('Old menu', Menu::dish('2026-11-06', 'dinner')['name']);
+
+        $this->actingAs($this->admin())->get('/meals?week=2026-10-25&copy=2026-10-04')->assertOk()->assertDontSee('Paste here');
+        $this->actingAs($this->admin())->post('/meals/paste', ['from' => 'x', 'to' => '2026-12-13'])->assertStatus(422);
+        // An employee is sent back to their own page and nothing is written.
+        Menu::set('2026-12-15', 'dinner', '', '');
+        $this->actingAs($this->person())->post('/meals/paste', ['from' => '2026-10-04', 'to' => '2026-12-13'])->assertRedirect('/week');
+        $this->assertNull(Menu::dish('2026-12-15', 'dinner'));
+    }
+
     public function test_copy_actions_are_available_in_the_meal_editor(): void
     {
         $admin = $this->admin();

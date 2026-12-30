@@ -53,6 +53,15 @@ class MealController extends Controller
         $templates = DB::table('food')->orderBy('title')->get();
         $armed = $templates->firstWhere('id', (string) $request->query('arm', ''));
 
+        // A copied week travels in the address (?copy=2026-11-01) while the admin moves to the week to paste it in.
+        $clip = null;
+        $copyKey = (string) $request->query('copy', '');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $copyKey)) {
+            $armed = null; // one thing in hand at a time
+            $from = $this->weekOf($copyKey);
+            $clip = ['from' => $from, 'meals' => array_sum(array_map('count', $this->menu($from, Days::add($from, 6))))] + $this->pastePlan($from, $week);
+        }
+
         $dialog = null;
         if (preg_match('/^(\d{4}-\d{2}-\d{2}):(breakfast|lunch|dinner)$/', (string) $request->query('slot', ''), $m) && $m[1] >= $today) {
             $dish = $menu[$m[1]][$m[2]] ?? $this->menu($m[1], $m[1])[$m[1]][$m[2]] ?? null;
@@ -91,6 +100,7 @@ class MealController extends Controller
             'windowFilled' => $filled,
             'templates' => $templates,
             'armed' => $armed,
+            'clip' => $clip,
             'dialog' => $dialog,
             'specials' => $specials,
             'specialKinds' => self::SPECIAL_KINDS,
@@ -198,6 +208,31 @@ class MealController extends Controller
         return redirect("/meals?week={$from}")->with('meals_status', $text);
     }
 
+    /** Pastes the menu of any week into any other week. Past days are skipped; planned meals stay unless "replace" is ticked. */
+    public function paste(Request $request): RedirectResponse
+    {
+        foreach (['from', 'to'] as $field) {
+            abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input($field)), 422);
+        }
+        $from = $this->weekOf((string) $request->input('from'));
+        $to = $this->weekOf((string) $request->input('to'));
+        $plan = $this->pastePlan($from, $to);
+        $write = $request->boolean('replace') ? array_merge($plan['new'], $plan['planned']) : $plan['new'];
+
+        DB::transaction(function () use ($write): void {
+            foreach ($write as [$day, $meal, $dish]) {
+                $this->setDish($day, $meal, $dish['name'], $dish['description']);
+            }
+        });
+
+        $text = t('{0} meals pasted.', [0 => count($write)]);
+        $kept = count($plan['new']) + count($plan['planned']) - count($write);
+        if ($kept > 0) {
+            $text .= ' ' . t('{0} meals already planned were kept.', [0 => $kept]);
+        }
+        return redirect("/meals?week={$to}&copy={$from}")->with('meals_status', $text);
+    }
+
     public function storeTemplate(Request $request): RedirectResponse
     {
         $name = trim((string) $request->input('name'));
@@ -303,6 +338,32 @@ class MealController extends Controller
     private function setDish(string $day, string $meal, string $name, string $description): void
     {
         Menu::set($day, $meal, $name, $description);
+    }
+
+    /**
+     * What pasting one week into another would do, day by day (Sunday to Sunday): 'new' goes into empty slots,
+     * 'planned' would replace a different meal. Past days and meals that are already the same are left out.
+     *
+     * @return array{new: list<array{0: string, 1: string, 2: array}>, planned: list<array{0: string, 1: string, 2: array}>}
+     */
+    private function pastePlan(string $from, string $to): array
+    {
+        $plan = ['new' => [], 'planned' => []];
+        $source = $this->menu($from, Days::add($from, 6));
+        $target = $this->menu($to, Days::add($to, 6));
+        for ($i = 0; $i < 7; $i++) {
+            $day = Days::add($to, $i);
+            if ($day < Days::today()) {
+                continue;
+            }
+            foreach ($source[Days::add($from, $i)] ?? [] as $meal => $dish) {
+                $there = $target[$day][$meal] ?? null;
+                if ($there !== $dish) {
+                    $plan[$there === null ? 'new' : 'planned'][] = [$day, $meal, $dish];
+                }
+            }
+        }
+        return $plan;
     }
 
     /** Copies every dish of one week onto another, skipping past target days. Returns how many dishes were copied. */

@@ -41,8 +41,11 @@ document.addEventListener('submit', (event) => {
   event.preventDefault();
   const url = new URL(form.action, window.location.href);
   url.searchParams.set('week', week.value);
-  const arm = form.elements.namedItem('arm');
-  if (arm?.value) url.searchParams.set('arm', arm.value);
+  // Keep what the admin is holding: a template to place, or a copied week to paste.
+  ['arm', 'copy'].forEach((name) => {
+    const field = form.elements.namedItem(name);
+    if (field?.value) url.searchParams.set(name, field.value);
+  });
   loadMealWeek(url);
 });
 
